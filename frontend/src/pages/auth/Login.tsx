@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { supabase } from '../../lib/supabase';
 import { Eye, EyeOff } from 'lucide-react';
+
+const API_URL = 'http://localhost:8000/api';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -13,16 +14,38 @@ const Login = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!email || !password) {
+      setError('Please enter both email and password');
+      return;
+    }
     setLoading(true);
     setError('');
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setError(error.message);
-    else navigate('/dashboard');
+    
+    try {
+      const response = await fetch(`${API_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.detail || 'Unable to sign in. Please verify your email or try again.');
+      } else if (data.token) {
+        localStorage.setItem('auth_token', data.token);
+        navigate('/dashboard');
+      } else {
+        setError('Unexpected error occurred.');
+      }
+    } catch (err: any) {
+      setError('Network error. Please try again.');
+    }
+    
     setLoading(false);
   };
 
   const handleGoogleAuth = async () => {
-    await supabase.auth.signInWithOAuth({ provider: 'google' });
+    setError("Google auth not supported in custom auth implementation yet");
   };
 
   return (
