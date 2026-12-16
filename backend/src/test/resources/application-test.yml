@@ -1,0 +1,9 @@
+# No Redis server in tests yet; Redis-backed features add their own test setup.
+management:
+  health:
+    redis:
+      enabled: false
+
+moneyguard:
+  hashing:
+    secret: test-secret

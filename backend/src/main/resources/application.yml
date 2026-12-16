@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: moneyguard
+  # Local secrets and settings: backend/.env (copy .env.example). Real env vars win.
+  config:
+    import: optional:file:.env[.properties]
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/moneyguard}
+    username: ${SPRING_DATASOURCE_USERNAME:moneyguard}
+    password: ${SPRING_DATASOURCE_PASSWORD:moneyguard}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # The JPA entities define the schema: Hibernate creates missing tables, columns,
+      # constraints and indexes on startup. It never drops or renames anything.
+      ddl-auto: update
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  data:
+    redis:
+      url: ${SPRING_DATA_REDIS_URL:redis://localhost:6379}
+
+server:
+  port: ${PORT:8090}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  health:
+    redis:
+      # Set false until a Redis server is available (see .env.example).
+      enabled: ${MONEYGUARD_REDIS_HEALTH_ENABLED:true}
+  endpoint:
+    health:
+      # List each part (db, redis, ...) with UP/DOWN, without exposing connection details.
+      show-components: always
+      probes:
+        enabled: true
+
+moneyguard:
+  # Secret used to HMAC-hash chat ids before storing them.
+  # Must be overridden outside local development.
+  hashing:
+    secret: ${MONEYGUARD_HASH_SECRET:dev-only-change-me}
+  messaging:
+    # console | telegram  (console just logs outgoing messages)
+    channel: ${MONEYGUARD_MESSAGING_CHANNEL:console}
+  cors:
+    allowed-origins: ${MONEYGUARD_CORS_ORIGINS:http://localhost:5173}
