@@ -1,0 +1,199 @@
+package com.moneyguard.agents;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import org.springframework.stereotype.Component;
+
+import com.moneyguard.ai.LlmProvider;
+import com.moneyguard.audit.AuditService;
+import com.moneyguard.categories.Category;
+import com.moneyguard.categories.CategoryRepository;
+import com.moneyguard.transactions.PaymentMode;
+
+/**
+ * Turns a text message (later also a transcript or receipt text) into structured expenses
+ * (FR-1, FR-2). The LLM only reads; it never adds amounts together. Its output is validated
+ * here, and anything doubtful lowers the confidence so the user is asked instead.
+ */
+@Component
+public class ExtractionAgent {
+
+	static final String AGENT = "extraction";
+
+	/** The most anyone logs in one message; larger numbers are probably not amounts. */
+	static final BigDecimal MAX_AMOUNT = new BigDecimal("10000000");
+
+	private static final Pattern MULTIPLIER_WORDS = Pattern.compile(
+			"(?i)\\d\\s*(k|K)\\b|thousand|hazar|hazaar|lakh|lac|crore|sau|hundred");
+
+	static final String SYSTEM_PROMPT = """
+			You extract expenses from one chat message sent to an expense tracker in India. The
+			message may be English, Hindi or Hinglish. Today is %s (%s).
+
+			Return every separate expense in the message. Rules:
+			- One entry per item; never add amounts together ("auto 80, tea 20" is two entries).
+			- amount: a number in rupees. Convert words ("do sau" = 200, "1.5k" = 1500). Null if no amount.
+			- currency: "INR" unless another currency is stated.
+			- merchant: the shop, app or service ("Swiggy", "Uber"); otherwise a short item ("lunch", "tea").
+			- date: ISO yyyy-MM-dd. Resolve "today", "yesterday", "kal" (yesterday when in the past).
+			  Use today if not stated. Never a future date.
+			- paymentMode: one of UPI, CASH, CARD, NETBANKING, WALLET, OTHER, or null if not stated.
+			- category: the best match from this list, or null: %s
+			- confidence: 0 to 1, how sure you are of the amount and merchant together.
+			If the message contains no expense, return an empty list.""";
+
+	record LlmResult(List<Item> expenses) {
+
+		record Item(Double amount, String currency, String merchant, String date, String paymentMode,
+				String category, Double confidence) {
+		}
+	}
+
+	private final LlmProvider llm;
+	private final AuditService audit;
+	private final CategoryRepository categories;
+
+	public ExtractionAgent(LlmProvider llm, AuditService audit, CategoryRepository categories) {
+		this.llm = llm;
+		this.audit = audit;
+		this.categories = categories;
+	}
+
+	public List<ExtractedExpense> extract(UUID userId, long messageId, String text, ZoneId zone) {
+		LocalDate today = LocalDate.now(zone);
+		List<String> categoryNames = categories.findAll().stream().map(Category::getName).sorted().toList();
+		String prompt = SYSTEM_PROMPT.formatted(today, today.getDayOfWeek(), String.join(", ", categoryNames));
+
+		LlmResult result = llm.completeStructured(prompt, text, LlmResult.class);
+		List<ExtractedExpense> expenses = validate(result, text, today, categoryNames);
+
+		double overall = expenses.stream().mapToDouble(ExtractedExpense::confidence).min().orElse(0);
+		audit.record(userId, AGENT, "message:" + messageId, expenses, overall);
+		return expenses;
+	}
+
+	static List<ExtractedExpense> validate(LlmResult result, String text, LocalDate today, List<String> categoryNames) {
+		List<ExtractedExpense> out = new ArrayList<>();
+		if (result == null || result.expenses() == null) {
+			return out;
+		}
+		for (LlmResult.Item item : result.expenses()) {
+			if (item == null) {
+				continue;
+			}
+			List<String> issues = new ArrayList<>();
+			double confidence = item.confidence() == null ? 0.5 : clamp(item.confidence());
+
+			BigDecimal amount = item.amount() == null ? null
+					: BigDecimal.valueOf(item.amount()).setScale(2, RoundingMode.HALF_UP);
+			if (amount != null && (amount.signum() <= 0 || amount.compareTo(MAX_AMOUNT) > 0)) {
+				issues.add("amount out of range");
+				amount = null;
+			}
+			if (amount == null) {
+				issues.add("no amount");
+				confidence = Math.min(confidence, 0.3);
+			}
+			else if (!amountAppearsIn(amount, text)) {
+				issues.add("amount not found in message");
+				confidence = Math.min(confidence, 0.5);
+			}
+
+			String merchant = clean(item.merchant(), 200);
+			if (merchant == null) {
+				issues.add("no merchant");
+				confidence = Math.min(confidence, 0.6);
+			}
+
+			LocalDate date = today;
+			if (item.date() != null && !item.date().isBlank()) {
+				try {
+					date = LocalDate.parse(item.date().trim());
+				}
+				catch (DateTimeParseException e) {
+					issues.add("unreadable date");
+					confidence = Math.min(confidence, 0.6);
+				}
+			}
+			if (date.isAfter(today)) {
+				issues.add("future date");
+				date = today;
+				confidence = Math.min(confidence, 0.6);
+			}
+			else if (date.isBefore(today.minusYears(1))) {
+				issues.add("date over a year ago");
+				confidence = Math.min(confidence, 0.6);
+			}
+
+			String currency = item.currency() == null || item.currency().isBlank() ? "INR"
+					: item.currency().trim().toUpperCase(Locale.ROOT);
+			if (!currency.matches("[A-Z]{3}")) {
+				issues.add("unknown currency");
+				currency = "INR";
+			}
+
+			String category = categoryNames.stream()
+				.filter(n -> n.equalsIgnoreCase(item.category() == null ? "" : item.category().trim()))
+				.findFirst().orElse(null);
+
+			out.add(new ExtractedExpense(amount, currency, merchant, date, paymentMode(item.paymentMode()), category,
+					round(confidence), List.copyOf(issues)));
+		}
+		return out;
+	}
+
+	/**
+	 * Guards against invented amounts: if the message has digits, the amount must be one of
+	 * its numbers, unless a multiplier word explains the conversion ("1.5k", "do sau").
+	 */
+	static boolean amountAppearsIn(BigDecimal amount, String text) {
+		if (text == null || !text.matches("(?s).*\\d.*") || MULTIPLIER_WORDS.matcher(text).find()) {
+			return true;
+		}
+		String digitsOnly = text.replaceAll("(?<=\\d),(?=\\d)", "");
+		var numbers = Pattern.compile("\\d+(?:\\.\\d+)?").matcher(digitsOnly);
+		while (numbers.find()) {
+			if (new BigDecimal(numbers.group()).compareTo(amount) == 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static PaymentMode paymentMode(String value) {
+		if (value == null) {
+			return null;
+		}
+		try {
+			return PaymentMode.valueOf(value.trim().toUpperCase(Locale.ROOT));
+		}
+		catch (IllegalArgumentException e) {
+			return null;
+		}
+	}
+
+	private static String clean(String value, int max) {
+		if (value == null || value.isBlank()) {
+			return null;
+		}
+		String v = value.trim().replaceAll("\\s+", " ");
+		return v.length() > max ? v.substring(0, max) : v;
+	}
+
+	private static double clamp(double v) {
+		return Math.max(0, Math.min(1, v));
+	}
+
+	private static double round(double v) {
+		return Math.round(v * 100) / 100.0;
+	}
+}
