@@ -1,0 +1,104 @@
+# Labeled messages for the Phase 1 accuracy check (mvnw test -Plive -Dtest=AccuracyLiveTest).
+# Columns (tab-separated): text | amounts (';' for several, '-' for none) | expected category per amount,
+# alternatives with '|', or the expected intent for non-expenses | optional checks: date=-1, mode=UPI
+spent 250 on lunch	250	Eating out
+auto 80, tea 20	80;20	Cab and auto;Tea and snacks
+kal 250 ka lunch kiya swiggy se upi	250	Food delivery	date=-1,mode=UPI
+petrol 500	500	Fuel
+uber 340 to office	340	Cab and auto
+zomato 420	420	Food delivery
+groceries 1200 from dmart	1200	Groceries
+netflix 649	649	Subscriptions
+paid rent 15000	15000	Rent
+electricity bill 1830	1830	Electricity
+jio recharge 299	299	Mobile and internet
+movie tickets 600 bookmyshow	600	Movies and events
+medicines 340 apollo	340	Medicines
+doctor fees 500	500	Doctor
+chai 15	15	Tea and snacks
+metro card recharge 200	200	Public transport
+bought shoes for 2499 on myntra	2499	Clothing
+amazon order 899	899	Online shopping
+flight to delhi 5400 indigo	5400	Flights and trains
+hotel 3200 goa	3200	Hotels
+haircut 250	250	Personal care
+gift for mom 1500	1500	Gifts and donations
+college fees 25000	25000	Fees and books
+books 650	650	Fees and books|Online shopping|Shopping
+2 samosa 40	40	Tea and snacks|Eating out
+dinner with friends 1800	1800	Eating out
+blinkit 560	560	Groceries
+zepto se doodh 64	64	Groceries
+rapido 45	45	Cab and auto
+ola 230 cash	230	Cab and auto	mode=CASH
+aaj 300 ka petrol dalwaya	300	Fuel
+kal raat 450 ka dinner	450	Eating out|Food delivery	date=-1
+sabzi 120	120	Groceries
+phone recharge kiya 239	239	Mobile and internet
+spotify 119	119	Subscriptions
+irctc ticket 845	845	Flights and trains
+bus ticket 30	30	Public transport
+coffee 180 at starbucks	180	Tea and snacks|Eating out
+pizza 550 dominos	550	Eating out|Food delivery
+breakfast 90, auto 60	90;60	Eating out|Tea and snacks;Cab and auto
+lunch 200 dinner 350	200;350	Eating out|Food delivery;Eating out|Food delivery
+paid 1200 for wifi	1200	Mobile and internet
+gym membership 1500	1500	Personal care|Health|Subscriptions
+donated 500 to temple	500	Gifts and donations
+headphones 1999	1999	Electronics
+laptop charger 1450 flipkart	1450	Electronics|Online shopping
+t-shirt 600	600	Clothing
+parking 40	40	Transport|Cab and auto|Fuel|Other
+toll 120	120	Transport|Cab and auto|Fuel|Other
+500 ka recharge	500	Mobile and internet
+maid salary 3000	3000	Housing|Rent|Other
+water bill 400	400	Bills|Electricity|Other
+gas cylinder 1100	1100	Bills|Housing|Other|Groceries
+rs 75 for chips and coke	75	Tea and snacks|Groceries
+₹450 swiggy instamart	450	Groceries
+biryani 320	320	Eating out|Food delivery
+1.2k on groceries	1200	Groceries
+cab to airport 750	750	Cab and auto
+train ticket 1240	1240	Flights and trains
+paani puri 50	50	Tea and snacks|Eating out
+ice cream 120	120	Tea and snacks|Eating out
+kirana 340	340	Groceries
+fruits 220	220	Groceries
+tuition fee 4000	4000	Fees and books
+stationery 150	150	Fees and books|Shopping|Other
+hotstar 299	299	Subscriptions
+amazon prime 1499	1499	Subscriptions
+birthday gift 800	800	Gifts and donations
+salon 600	600	Personal care
+pharmacy 210	210	Medicines
+blood test 900	900	Doctor|Health
+concert tickets 2500	2500	Movies and events
+maine 150 ka chai nashta kiya	150	Tea and snacks|Eating out
+yesterday spent 600 on fuel	600	Fuel	date=-1
+paid 340 by card at dmart	340	Groceries	mode=CARD
+80 rupees auto	80	Cab and auto
+electricity 2100 and internet 999	2100;999	Electricity;Mobile and internet
+uber 210 upi	210	Cab and auto	mode=UPI
+1500 ka kapda liya	1500	Clothing
+dawai 260	260	Medicines
+bijli bill 1650	1650	Electricity
+ghar ka kiraya 12000	12000	Rent
+petrol 1000 hp	1000	Fuel
+snacks 60	60	Tea and snacks
+momos 100	100	Tea and snacks|Eating out
+dinner 1200 zomato	1200	Food delivery
+do sau ka petrol	200	Fuel
+paanch sau rupay ka recharge	500	Mobile and internet
+hi	-	GREETING
+hello	-	GREETING
+how much did i spend this week?	-	QUESTION
+kitna kharcha hua is mahine	-	QUESTION
+what did i spend on food in may	-	QUESTION
+thanks	-	GREETING|OTHER
+good morning	-	GREETING
+that was 300 not 250	-	CORRECTION
+wrong category, it was groceries	-	CORRECTION
+help	-	COMMAND
+undo	-	COMMAND
+what is the weather today	-	OTHER|QUESTION
+mera budget kya hai	-	QUESTION|OTHER
