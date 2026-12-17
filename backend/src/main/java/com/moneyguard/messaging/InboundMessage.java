@@ -6,9 +6,11 @@ import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
+import com.moneyguard.common.EncryptedStringConverter;
 import com.moneyguard.users.User;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -68,6 +70,18 @@ public class InboundMessage {
 
 	private Instant processedAt;
 
+	/**
+	 * The full message, encrypted, kept only until it is processed so a failed attempt can be
+	 * retried without losing it (NFR reliability). Cleared afterwards (minimal retention).
+	 */
+	@Convert(converter = EncryptedStringConverter.class)
+	@Column(length = 12000)
+	private String payload;
+
+	/** Short reason for the last failure, without message content. */
+	@Column(length = 300)
+	private String lastError;
+
 	protected InboundMessage() {
 	}
 
@@ -88,6 +102,9 @@ public class InboundMessage {
 	public int getAttempts() { return attempts; }
 	public Instant getReceivedAt() { return receivedAt; }
 	public Instant getProcessedAt() { return processedAt; }
+	public String getPayload() { return payload; }
+	public void setPayload(String payload) { this.payload = payload; }
+	public String getLastError() { return lastError; }
 
 	public void markProcessing() {
 		this.status = MessageStatus.PROCESSING;
@@ -97,9 +114,17 @@ public class InboundMessage {
 	public void markProcessed() {
 		this.status = MessageStatus.PROCESSED;
 		this.processedAt = Instant.now();
+		this.payload = null;
+		this.lastError = null;
 	}
 
-	public void markFailed() {
+	public void markFailed(String reason) {
 		this.status = MessageStatus.FAILED;
+		this.lastError = reason == null ? null : reason.substring(0, Math.min(reason.length(), 300));
+	}
+
+	/** Gives up on the message and drops its content. */
+	public void abandon() {
+		this.payload = null;
 	}
 }

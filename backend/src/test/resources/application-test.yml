@@ -5,6 +5,9 @@ management:
       enabled: false
 
 moneyguard:
+  processing:
+    # Process messages inline so tests see the result immediately.
+    async: false
   hashing:
     secret: test-secret
   encryption:
