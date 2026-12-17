@@ -51,9 +51,9 @@ public class ExtractionAgent {
 			- confidence: 0 to 1, how sure you are of the amount and merchant together.
 			If the message contains no expense, return an empty list.""";
 
-	record LlmResult(List<Item> expenses) {
+	public record LlmResult(List<Item> expenses) {
 
-		record Item(Double amount, String currency, String merchant, String date, String paymentMode,
+		public record Item(Double amount, String currency, String merchant, String date, String paymentMode,
 				String category, Double confidence) {
 		}
 	}

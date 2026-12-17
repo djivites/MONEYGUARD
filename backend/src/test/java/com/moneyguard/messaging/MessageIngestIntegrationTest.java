@@ -6,7 +6,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.List;
+
 import com.moneyguard.IntegrationTest;
+import com.moneyguard.agents.ExtractionAgent;
+import com.moneyguard.testsupport.FakeLlm;
 import com.moneyguard.common.IdentifierHasher;
 import com.moneyguard.testsupport.Messages;
 import com.moneyguard.testsupport.RecordingChannel;
@@ -20,10 +24,13 @@ class MessageIngestIntegrationTest {
 	@Autowired ChatLinkRepository links;
 	@Autowired IdentifierHasher hasher;
 	@Autowired RecordingChannel channel;
+	@Autowired FakeLlm llm;
 
 	@BeforeEach
 	void clear() {
 		channel.clear();
+		llm.reset();
+		llm.answer(ExtractionAgent.LlmResult.class, new ExtractionAgent.LlmResult(List.of()));
 	}
 
 	@Test

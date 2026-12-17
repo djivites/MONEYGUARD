@@ -44,7 +44,7 @@ public class RouterAgent {
 			- OTHER: anything else.
 			Give confidence from 0 to 1.""";
 
-	record LlmDecision(String intent, double confidence) {
+	public record LlmDecision(String intent, double confidence) {
 	}
 
 	private final LlmProvider llm;
