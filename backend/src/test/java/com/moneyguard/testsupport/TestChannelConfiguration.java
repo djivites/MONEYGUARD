@@ -4,7 +4,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
-/** Test doubles for the outside world: chat channel and LLM. */
+/** Test doubles for the outside world: chat channel, LLM and Redis-backed drafts. */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestChannelConfiguration {
 
@@ -12,6 +12,12 @@ public class TestChannelConfiguration {
 	@Primary
 	RecordingChannel recordingChannel() {
 		return new RecordingChannel();
+	}
+
+	@Bean
+	@Primary
+	InMemoryPendingExpenseStore inMemoryPendingExpenseStore() {
+		return new InMemoryPendingExpenseStore();
 	}
 
 	/** Integration tests never call the real LLM: this replaces it everywhere. */
