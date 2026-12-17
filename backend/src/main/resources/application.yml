@@ -71,5 +71,11 @@ moneyguard:
   messaging:
     # console | telegram  (console just logs outgoing messages)
     channel: ${MONEYGUARD_MESSAGING_CHANNEL:console}
+  telegram:
+    bot-token: ${TELEGRAM_BOT_TOKEN:}
+    webhook-secret: ${TELEGRAM_WEBHOOK_SECRET:}
+    # polling (local development) | webhook (deployed server)
+    mode: ${MONEYGUARD_TELEGRAM_MODE:polling}
+    api-base-url: https://api.telegram.org
   cors:
     allowed-origins: ${MONEYGUARD_CORS_ORIGINS:http://localhost:5173}

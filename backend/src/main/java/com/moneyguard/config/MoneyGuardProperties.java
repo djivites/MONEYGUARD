@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Application settings bound from the {@code moneyguard.*} keys. */
 @ConfigurationProperties("moneyguard")
-public record MoneyGuardProperties(Hashing hashing, Messaging messaging, Cors cors) {
+public record MoneyGuardProperties(Hashing hashing, Messaging messaging, Cors cors, Telegram telegram) {
 
 	/** Secret for HMAC-hashing chat ids. */
 	public record Hashing(String secret) {
@@ -17,5 +17,12 @@ public record MoneyGuardProperties(Hashing hashing, Messaging messaging, Cors co
 	}
 
 	public record Cors(List<String> allowedOrigins) {
+	}
+
+	/**
+	 * @param mode polling (the app fetches messages; for local development) or
+	 *             webhook (Telegram posts to /api/webhooks/telegram; for a public server)
+	 */
+	public record Telegram(String botToken, String webhookSecret, String mode, String apiBaseUrl) {
 	}
 }
