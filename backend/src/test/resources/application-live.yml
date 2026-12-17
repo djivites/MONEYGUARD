@@ -1,0 +1,5 @@
+# Live tests use the real keys from backend/.env, but never the local Redis health check.
+management:
+  health:
+    redis:
+      enabled: false

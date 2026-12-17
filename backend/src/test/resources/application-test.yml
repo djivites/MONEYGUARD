@@ -7,3 +7,9 @@ management:
 moneyguard:
   hashing:
     secret: test-secret
+
+spring:
+  ai:
+    openai:
+      # Tests never call the real LLM; agents are tested with a fake LlmProvider.
+      api-key: test-key

@@ -21,6 +21,24 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+  ai:
+    # Only chat is used; switch off the OpenAI client's other features.
+    model:
+      chat: openai
+      embedding: none
+      image: none
+      moderation: none
+      decision: none
+      audio:
+        speech: none
+        transcription: none
+    # Groq speaks the OpenAI API, so the OpenAI client is pointed at Groq.
+    openai:
+      api-key: ${GROQ_API_KEY:not-set}
+      base-url: ${MONEYGUARD_LLM_BASE_URL:https://api.groq.com/openai/v1}
+      chat:
+        model: ${MONEYGUARD_LLM_MODEL:openai/gpt-oss-120b}
+        temperature: 0
   data:
     redis:
       url: ${SPRING_DATA_REDIS_URL:redis://localhost:6379}
