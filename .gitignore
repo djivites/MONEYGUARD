@@ -15,3 +15,8 @@ backend/target/
 frontend/dist/
 frontend/node_modules/
 *.log
+
+# Editor / language-server data
+.metals/
+.bloop/
+.bsp/
