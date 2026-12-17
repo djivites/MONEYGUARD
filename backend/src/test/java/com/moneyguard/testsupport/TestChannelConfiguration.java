@@ -4,6 +4,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
+/** Test doubles for the outside world: chat channel and LLM. */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestChannelConfiguration {
 
@@ -11,5 +12,12 @@ public class TestChannelConfiguration {
 	@Primary
 	RecordingChannel recordingChannel() {
 		return new RecordingChannel();
+	}
+
+	/** Integration tests never call the real LLM: this replaces it everywhere. */
+	@Bean
+	@Primary
+	FakeLlm fakeLlm() {
+		return new FakeLlm();
 	}
 }

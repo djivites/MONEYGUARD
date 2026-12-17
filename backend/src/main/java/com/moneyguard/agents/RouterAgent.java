@@ -1,0 +1,106 @@
+package com.moneyguard.agents;
+
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import org.springframework.stereotype.Component;
+
+import com.moneyguard.ai.LlmProvider;
+import com.moneyguard.audit.AuditService;
+
+/**
+ * Decides what a text message is: an expense, a question, a correction, a command or a greeting
+ * (PRD section 7). Clear cases are decided by rules at no cost; only unclear text goes to the
+ * LLM. Every decision is audited.
+ */
+@Component
+public class RouterAgent {
+
+	static final String AGENT = "router";
+
+	private static final Map<String, String> COMMANDS = Map.ofEntries(
+			Map.entry("/start", "help"), Map.entry("/help", "help"), Map.entry("help", "help"),
+			Map.entry("undo", "undo"), Map.entry("/undo", "undo"),
+			Map.entry("delete my data", "delete_data"), Map.entry("/deletemydata", "delete_data"),
+			Map.entry("delete all my data", "delete_data"));
+
+	private static final Pattern GREETING = Pattern.compile(
+			"^(hi+|hello|hey|hii+|namaste|namaskar|good (morning|afternoon|evening)|thanks|thank you|ok|okay)[!. ]*$");
+	private static final Pattern CORRECTION = Pattern.compile(
+			"^(no|nope|nahi|wrong|galat|actually|change|correct|edit|not)\\b.*");
+	private static final Pattern QUESTION = Pattern.compile(
+			"^(how|what|when|where|which|show|list|kitna|kitne|kya|kab|total)\\b.*");
+	private static final Pattern HAS_DIGIT = Pattern.compile("\\d");
+
+	static final String SYSTEM_PROMPT = """
+			You classify one chat message sent to an expense-tracking bot in India. Messages may be
+			English, Hindi or Hinglish. Choose one intent:
+			- EXPENSE: the user reports money they spent (amounts may be words, e.g. "do sau", "fifty").
+			- QUESTION: the user asks about their spending.
+			- CORRECTION: the user fixes a previously logged expense.
+			- GREETING: hello, thanks or small talk.
+			- OTHER: anything else.
+			Give confidence from 0 to 1.""";
+
+	record LlmDecision(String intent, double confidence) {
+	}
+
+	private final LlmProvider llm;
+	private final AuditService audit;
+
+	public RouterAgent(LlmProvider llm, AuditService audit) {
+		this.llm = llm;
+		this.audit = audit;
+	}
+
+	public Route route(UUID userId, long messageId, String text) {
+		Route route = byRules(text);
+		if (route == null) {
+			route = byLlm(text);
+		}
+		audit.record(userId, AGENT, "message:" + messageId, route, route.confidence());
+		return route;
+	}
+
+	/** Returns null when the rules cannot tell. */
+	static Route byRules(String text) {
+		String t = text == null ? "" : text.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+		if (t.isEmpty()) {
+			return Route.rule(Intent.OTHER);
+		}
+		String command = COMMANDS.get(t.replaceAll("[!.]+$", ""));
+		if (command != null) {
+			return Route.command(command);
+		}
+		if (GREETING.matcher(t).matches()) {
+			return Route.rule(Intent.GREETING);
+		}
+		if (t.endsWith("?") || QUESTION.matcher(t).matches()) {
+			return Route.rule(Intent.QUESTION);
+		}
+		if (CORRECTION.matcher(t).matches()) {
+			return Route.rule(Intent.CORRECTION);
+		}
+		if (HAS_DIGIT.matcher(t).find()) {
+			return Route.rule(Intent.EXPENSE);
+		}
+		return null;
+	}
+
+	private Route byLlm(String text) {
+		LlmDecision decision = llm.completeStructured(SYSTEM_PROMPT, text, LlmDecision.class);
+		Intent intent;
+		try {
+			intent = Intent.valueOf(decision.intent().trim().toUpperCase(Locale.ROOT));
+		}
+		catch (RuntimeException e) {
+			intent = Intent.OTHER;
+		}
+		if (intent == Intent.COMMAND) {
+			intent = Intent.OTHER; // commands are only ever recognized by rules
+		}
+		return new Route(intent, null, Math.max(0, Math.min(1, decision.confidence())), "llm");
+	}
+}
