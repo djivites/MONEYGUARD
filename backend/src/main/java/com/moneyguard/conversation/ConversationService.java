@@ -43,10 +43,11 @@ public class ConversationService implements MessageHandler {
 	private final CategorizerAgent categorizer;
 	private final ExpenseService expenses;
 	private final PendingExpenseStore drafts;
+	private final ButtonActions buttons;
 
 	public ConversationService(UserRepository users, MessagingChannel channel, RouterAgent router,
 			ExtractionAgent extraction, CategorizerAgent categorizer, ExpenseService expenses,
-			PendingExpenseStore drafts) {
+			PendingExpenseStore drafts, ButtonActions buttons) {
 		this.users = users;
 		this.channel = channel;
 		this.router = router;
@@ -54,6 +55,7 @@ public class ConversationService implements MessageHandler {
 		this.categorizer = categorizer;
 		this.expenses = expenses;
 		this.drafts = drafts;
+		this.buttons = buttons;
 	}
 
 	@Override
@@ -70,7 +72,7 @@ public class ConversationService implements MessageHandler {
 
 		switch (message.type()) {
 			case TEXT -> handleText(context, user);
-			case BUTTON_REPLY -> channel.acknowledge(message.button().interactionId(), null);
+			case BUTTON_REPLY -> buttons.handle(context, user);
 			case VOICE, IMAGE -> channel.send(chat, Replies.MEDIA_NOT_YET);
 			case UNSUPPORTED -> channel.send(chat, Replies.HELP);
 		}
