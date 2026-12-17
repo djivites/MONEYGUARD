@@ -47,7 +47,12 @@ public class ExtractionAgent {
 			- date: ISO yyyy-MM-dd. Resolve "today", "yesterday", "kal" (yesterday when in the past).
 			  Use today if not stated. Never a future date.
 			- paymentMode: one of UPI, CASH, CARD, NETBANKING, WALLET, OTHER, or null if not stated.
-			- category: the best match from this list, or null: %s
+			- category: the most specific sub-category that fits, written exactly as listed; use a
+			  top-level name only when none of its sub-categories fits, or null. Meals and dishes
+			  ("lunch", "biryani") are Eating out unless ordered on a delivery app; small snacks and
+			  drinks ("chai", "samosa", "ice cream") are Tea and snacks; monthly plans of a service
+			  ("Amazon Prime", "YouTube Premium") are Subscriptions. Categories (top-level: sub-categories):
+			%s
 			- confidence: 0 to 1, how sure you are of the amount and merchant together.
 			If the message contains no expense, return an empty list.""";
 
@@ -70,8 +75,9 @@ public class ExtractionAgent {
 
 	public List<ExtractedExpense> extract(UUID userId, long messageId, String text, ZoneId zone) {
 		LocalDate today = LocalDate.now(zone);
-		List<String> categoryNames = categories.findAll().stream().map(Category::getName).sorted().toList();
-		String prompt = SYSTEM_PROMPT.formatted(today, today.getDayOfWeek(), String.join(", ", categoryNames));
+		List<Category> all = categories.findAllByOrderByIdAsc();
+		List<String> categoryNames = all.stream().map(Category::getName).toList();
+		String prompt = SYSTEM_PROMPT.formatted(today, today.getDayOfWeek(), categoryTree(all));
 
 		LlmResult result = llm.completeStructured(prompt, text, LlmResult.class);
 		List<ExtractedExpense> expenses = validate(result, text, today, categoryNames);
@@ -79,6 +85,26 @@ public class ExtractionAgent {
 		double overall = expenses.stream().mapToDouble(ExtractedExpense::confidence).min().orElse(0);
 		audit.record(userId, AGENT, "message:" + messageId, expenses, overall);
 		return expenses;
+	}
+
+	/** "Food: Groceries, Eating out, ..." one top-level category per line, in seeding order. */
+	static String categoryTree(List<Category> all) {
+		StringBuilder tree = new StringBuilder();
+		for (Category top : all) {
+			if (top.getParent() != null) {
+				continue;
+			}
+			List<String> children = all.stream()
+				.filter(c -> c.getParent() != null && c.getParent().getName().equals(top.getName()))
+				.map(Category::getName)
+				.toList();
+			tree.append(top.getName());
+			if (!children.isEmpty()) {
+				tree.append(": ").append(String.join(", ", children));
+			}
+			tree.append('\n');
+		}
+		return tree.toString().stripTrailing();
 	}
 
 	static List<ExtractedExpense> validate(LlmResult result, String text, LocalDate today, List<String> categoryNames) {

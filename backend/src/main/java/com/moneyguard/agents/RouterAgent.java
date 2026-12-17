@@ -32,6 +32,9 @@ public class RouterAgent {
 			"^(no|nope|nahi|wrong|galat|actually|change|correct|edit|not)\\b.*");
 	private static final Pattern QUESTION = Pattern.compile(
 			"^(how|what|when|where|which|show|list|kitna|kitne|kya|kab|total)\\b.*");
+	/** "that was 300 not 250", "make it 300 instead of 250", "300 nahi 250". */
+	private static final Pattern REPLACES_AMOUNT = Pattern.compile(
+			".*\\d.*\\b(not|nahi|instead of)\\s+(rs\\.?\\s*|₹\\s*)?\\d.*");
 	private static final Pattern HAS_DIGIT = Pattern.compile("\\d");
 
 	static final String SYSTEM_PROMPT = """
@@ -80,7 +83,7 @@ public class RouterAgent {
 		if (t.endsWith("?") || QUESTION.matcher(t).matches()) {
 			return Route.rule(Intent.QUESTION);
 		}
-		if (CORRECTION.matcher(t).matches()) {
+		if (CORRECTION.matcher(t).matches() || REPLACES_AMOUNT.matcher(t).matches()) {
 			return Route.rule(Intent.CORRECTION);
 		}
 		if (HAS_DIGIT.matcher(t).find()) {

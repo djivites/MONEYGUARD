@@ -60,6 +60,8 @@ public class CategorySeeder implements ApplicationRunner {
 			new Rule("petrol", "Fuel", 5),
 			new Rule("indian oil", "Fuel", 5),
 			new Rule("hp petrol", "Fuel", 6),
+			new Rule("amazon prime", "Subscriptions", 10),
+			new Rule("prime video", "Subscriptions", 10),
 			new Rule("amazon", "Online shopping", 3),
 			new Rule("flipkart", "Online shopping", 3),
 			new Rule("myntra", "Clothing", 5),

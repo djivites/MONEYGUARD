@@ -17,6 +17,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import com.moneyguard.agents.ExtractionAgent.LlmResult;
 import com.moneyguard.agents.ExtractionAgent.LlmResult.Item;
 import com.moneyguard.audit.AuditService;
+import com.moneyguard.categories.Category;
 import com.moneyguard.categories.CategoryRepository;
 import com.moneyguard.testsupport.FakeLlm;
 import com.moneyguard.transactions.PaymentMode;
@@ -33,7 +34,7 @@ class ExtractionAgentTest {
 
 	@Test
 	void splitsSeveralExpensesAndPassesTodayAndCategoriesToTheModel() {
-		when(categories.findAll()).thenReturn(List.of());
+		when(categories.findAllByOrderByIdAsc()).thenReturn(List.of());
 		llm.answer(LlmResult.class, new LlmResult(List.of(
 				new Item(80.0, "INR", "auto", null, "CASH", "Cab and auto", 0.95),
 				new Item(20.0, null, "tea", null, null, "Tea and snacks", 0.9))));
@@ -46,6 +47,19 @@ class ExtractionAgentTest {
 		assertThat(out.get(1).currency()).isEqualTo("INR");
 		assertThat(out.get(1).date()).isEqualTo(TODAY);
 		assertThat(llm.calls.getFirst().system()).contains(TODAY.toString());
+	}
+
+	@Test
+	void categoriesAreShownGroupedUnderTheirParent() {
+		Category food = new Category("Food", null);
+		Category transport = new Category("Transport", null);
+		List<Category> all = List.of(food, transport, new Category("Other", null), new Category("Eating out", food),
+				new Category("Tea and snacks", food), new Category("Fuel", transport));
+
+		assertThat(ExtractionAgent.categoryTree(all)).isEqualTo("""
+				Food: Eating out, Tea and snacks
+				Transport: Fuel
+				Other""");
 	}
 
 	@Test

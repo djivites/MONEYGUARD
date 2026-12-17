@@ -31,6 +31,10 @@ class RouterAgentTest {
 			"kitna kharcha hua is mahine          | QUESTION",
 			"no it was 300                        | CORRECTION",
 			"actually that was groceries          | CORRECTION",
+			"that was 300 not 250                 | CORRECTION",
+			"make it 300 instead of 250           | CORRECTION",
+			"300 nahi 250 tha                     | CORRECTION",
+			"lunch 200 not dinner                 | EXPENSE",
 			"hi                                   | GREETING",
 			"Thanks!                              | GREETING"
 	})
