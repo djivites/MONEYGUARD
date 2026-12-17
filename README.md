@@ -72,7 +72,24 @@ cd frontend && npm run lint && npm test && npm run build
 ```
 
 Backend integration tests start a real PostgreSQL from bundled binaries, so they need neither
-Docker nor the local database.
+Docker nor the local database. They use a fake LLM, so they need no API key.
+
+Tests that call the real services (Groq, Redis) are tagged `live` and run only on request,
+with the keys from `backend/.env`:
+
+```bash
+cd backend && ./mvnw test -Plive                  # all live tests
+cd backend && ./mvnw test -Plive -Dtest=AccuracyLiveTest -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+`AccuracyLiveTest` runs the labeled messages through the real agents and writes
+`backend/target/accuracy-report.txt`; Phase 1 needs at least 90% fully right.
+
+## Talking to the bot
+
+Set `MONEYGUARD_MESSAGING_CHANNEL=telegram` and `TELEGRAM_BOT_TOKEN` in `backend/.env`, start the
+backend, and message the bot on Telegram. With `MONEYGUARD_TELEGRAM_MODE=polling` (the default) no public
+URL is needed. Try "auto 80, tea 20", "kal 250 ka lunch swiggy se upi", "undo", "help".
 
 ## Database schema
 
@@ -89,7 +106,9 @@ All backend settings come from environment variables or `backend/.env`. See
 
 ## Privacy
 
-- Telegram chat ids are stored only as HMAC-SHA256 hashes.
-- Deleting a user removes all of their records (database cascade).
+- Telegram chat ids are stored as an HMAC-SHA256 hash for lookup and an AES-256-GCM encrypted
+  copy for replies; message content waiting to be processed is encrypted too.
+- Personal details are masked before any text reaches the AI provider.
+- "delete my data" removes the user and all of their records (database cascade).
 - Voice notes and photos are processed in memory and never stored.
 - Insights are informational only, not investment advice.

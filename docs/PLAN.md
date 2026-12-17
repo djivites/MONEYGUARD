@@ -10,11 +10,11 @@ and is tagged (`v0.1`, `v0.2`, ...).
 | # | Branch | Scope | PRD items | Exit check |
 |---|--------|-------|-----------|------------|
 | 0 | `phase-0-foundation` | Project skeleton, schema, module interfaces, tests | — | Tests pass; app runs on local PostgreSQL |
-| 1 | `phase-1-core-logging` | Telegram webhook, de-dup, router, text extraction, categorizer, confirm/undo/edit, audit, PII masking | FR-1, 2, 5, 6, 7, 8, 13, 14 (per entry) | 90% text accuracy on labeled set |
+| 1 | `phase-1-core-logging` | Telegram webhook/polling, de-dup, router, text extraction, categorizer, confirm/undo/edit, audit, PII masking, "delete my data" | FR-1, 2, 5, 6, 7, 8, 13, 14, 15 | 90% text accuracy on labeled set |
 | 2 | `phase-2-dashboard-login` | OTP login over chat, JWT, REST API, React dashboard with Recharts | FR-9, 10 | User sees own data end to end |
 | 3 | `phase-3-voice-notes` | Speech-to-text (compare Sarvam, Google, Whisper) | FR-4 | Voice amounts confirmed correctly, reply < 20 s |
 | 4 | `phase-4-receipt-photos` | Vision extraction for bills and UPI screenshots | FR-3 | 80% of receipts need no edit |
-| 5 | `phase-5-chat-insights` | Spending Q&A via safe tools, weekly summary, budgets, "delete my data" | FR-11, 12, 14, 15 | Answers match SQL totals |
+| 5 | `phase-5-chat-insights` | Spending Q&A via safe tools, weekly summary, budgets | FR-11, 12 | Answers match SQL totals |
 | 6 | `phase-6-launch` | Production Telegram bot, deploy to Render, rate limits, privacy page | — | Pilot users logging daily |
 | 7 | `phase-7-smart-features` | Subscriptions, unusual spend, CSV/PDF export, reminders | FR-16, 17, 18 | — |
 | 8 | `phase-8-auto-capture` | Bank statements, email/Gmail, Account Aggregator, family sharing | FR-19, 20 | No duplicates with chat entries |
@@ -34,6 +34,28 @@ and is tagged (`v0.1`, `v0.2`, ...).
 - Tests: hasher unit tests; integration tests for seed data, de-duplication, cascade delete,
   validation rules and security, on an embedded PostgreSQL.
 - No Docker anywhere in local development or tests.
+
+## Phase 1 deliverables
+
+- Telegram Bot API client; updates arrive by long polling (development) or a webhook checked
+  with a secret header (production). Only private chats with people are accepted.
+- Durable intake: each update is stored once (de-duplicated by update id), its content
+  encrypted, then processed on a virtual thread; failures retry up to 3 times, then the user
+  is asked to resend. Chat ids are kept as an HMAC hash plus an AES-GCM encrypted copy.
+- Agents, each decision written to `audit_log`:
+  - Router: rules first (commands, greetings, questions, corrections, any digit means an
+    expense), the LLM only when the rules cannot tell.
+  - Extraction: Groq (`openai/gpt-oss-120b`) with structured output; amounts must appear in the
+    text, dates are resolved in the user's zone, several expenses per message are split.
+  - Categorizer: the user's own correction, then merchant rules, then the model's hint, then Other.
+- Personal details (phone, email, card, account, UPI ids) are masked before every LLM call.
+- Confidence of at least 0.8 is saved at once with Undo / Category buttons; anything less is kept
+  as an encrypted draft in Redis (24 h) and confirmed with Save / Category / Cancel.
+- A changed category is learned for that merchant and that user.
+- Commands: `help`, `undo`, `delete my data` (with confirmation; cascades to every table). It
+  moved here from Phase 5 because the welcome message promises it from the first chat.
+- Accuracy check: 101 labeled English and Hinglish messages in
+  `backend/src/test/resources/eval/expense-messages.tsv`, scored by `AccuracyLiveTest`.
 
 ## Rules that hold in every phase
 
