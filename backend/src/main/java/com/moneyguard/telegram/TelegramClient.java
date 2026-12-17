@@ -97,11 +97,16 @@ public class TelegramClient {
 		call("answerCallbackQuery", body, new ParameterizedTypeReference<Response<Boolean>>() { });
 	}
 
-	public byte[] downloadFile(String fileId) {
+	/** A downloaded file; {@code path} is Telegram's path, whose extension tells the format. */
+	public record DownloadedFile(byte[] bytes, String path) {
+	}
+
+	public DownloadedFile downloadFile(String fileId) {
 		TelegramApi.File file = call("getFile", Map.of("file_id", fileId),
 				new ParameterizedTypeReference<Response<TelegramApi.File>>() { });
 		try {
-			return rest.get().uri(fileBase + file.filePath()).retrieve().body(byte[].class);
+			byte[] bytes = rest.get().uri(fileBase + file.filePath()).retrieve().body(byte[].class);
+			return new DownloadedFile(bytes, file.filePath());
 		}
 		catch (RestClientException e) {
 			throw new TelegramApiException("Download failed: " + redact(e.getMessage()));

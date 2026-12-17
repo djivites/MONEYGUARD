@@ -3,16 +3,29 @@ package com.moneyguard.messaging;
 import java.util.List;
 
 /**
- * Outbound side of a chat channel. Telegram and the local console each
- * implement this, so the rest of the app never depends on one provider.
+ * A chat channel MoneyGuard talks through. Telegram and the local console each implement
+ * this, so the agents never depend on one provider.
  */
 public interface MessagingChannel {
 
 	ChannelType type();
 
-	void sendText(String recipientId, String text);
+	/**
+	 * Sends a message with optional rows of buttons.
+	 *
+	 * @return a reference to the sent message, for {@link #edit}
+	 */
+	String send(String recipientId, String text, List<List<ReplyButton>> buttonRows);
 
-	void sendButtons(String recipientId, String text, List<ReplyButton> buttons);
+	default String send(String recipientId, String text) {
+		return send(recipientId, text, List.of());
+	}
+
+	/** Replaces a sent message's text and buttons; empty rows remove the buttons. */
+	void edit(String recipientId, String messageRef, String text, List<List<ReplyButton>> buttonRows);
+
+	/** Confirms a button tap (stops the loading indicator), with an optional short toast. */
+	void acknowledge(String interactionId, String toast);
 
 	MediaFile downloadMedia(String mediaId);
 }
