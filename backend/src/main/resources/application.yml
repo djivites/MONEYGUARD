@@ -68,6 +68,9 @@ moneyguard:
   # Must be overridden outside local development.
   hashing:
     secret: ${MONEYGUARD_HASH_SECRET:dev-only-change-me}
+  encryption:
+    # AES-256 key (base64) for encrypted columns such as chat ids. Never change once in use.
+    key: ${MONEYGUARD_ENCRYPTION_KEY:}
   messaging:
     # console | telegram  (console just logs outgoing messages)
     channel: ${MONEYGUARD_MESSAGING_CHANNEL:console}

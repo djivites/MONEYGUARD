@@ -6,10 +6,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Application settings bound from the {@code moneyguard.*} keys. */
 @ConfigurationProperties("moneyguard")
-public record MoneyGuardProperties(Hashing hashing, Messaging messaging, Cors cors, Telegram telegram) {
+public record MoneyGuardProperties(Hashing hashing, Encryption encryption, Messaging messaging, Cors cors,
+		Telegram telegram) {
 
 	/** Secret for HMAC-hashing chat ids. */
 	public record Hashing(String secret) {
+	}
+
+	/** Base64 AES-256 key for encrypted columns. */
+	public record Encryption(String key) {
 	}
 
 	/** Which chat channel is active: console (log only) or telegram. */

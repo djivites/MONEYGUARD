@@ -35,6 +35,6 @@ class IdentifierHasherTest {
 
 	private static IdentifierHasher hasherWithSecret(String secret) {
 		return new IdentifierHasher(new MoneyGuardProperties(
-				new MoneyGuardProperties.Hashing(secret), null, null, null));
+				new MoneyGuardProperties.Hashing(secret), null, null, null, null));
 	}
 }

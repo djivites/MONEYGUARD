@@ -7,6 +7,9 @@ management:
 moneyguard:
   hashing:
     secret: test-secret
+  encryption:
+    # Test-only key (32 zero bytes). Real keys live in backend/.env.
+    key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 
 spring:
   ai:
