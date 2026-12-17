@@ -85,8 +85,23 @@ public class ConversationService implements MessageHandler {
 			case EXPENSE -> logExpenses(context, user);
 			case QUESTION -> channel.send(chat, Replies.QUESTIONS_NOT_YET);
 			case CORRECTION -> channel.send(chat, Replies.HOW_TO_CORRECT);
-			case GREETING, COMMAND -> channel.send(chat, Replies.HELP);
+			case COMMAND -> runCommand(chat, user, route.command());
+			case GREETING -> channel.send(chat, Replies.HELP);
 			case OTHER -> channel.send(chat, Replies.NOT_UNDERSTOOD);
+		}
+	}
+
+	private void runCommand(String chat, User user, String command) {
+		switch (command == null ? "help" : command) {
+			case "undo" -> {
+				channel.send(chat, expenses.undoLast(user.getId())
+					.map(v -> Replies.removed(v.amount(), v.currency(), v.merchant()))
+					.orElse(Replies.NOTHING_TO_UNDO));
+			}
+			case "delete_data" -> channel.send(chat, Replies.CONFIRM_DELETE,
+					List.of(List.of(new ReplyButton(ButtonIds.DELETE_YES, "🗑️ Yes, erase everything"),
+							new ReplyButton(ButtonIds.DELETE_NO, "Keep my data"))));
+			default -> channel.send(chat, Replies.HELP);
 		}
 	}
 

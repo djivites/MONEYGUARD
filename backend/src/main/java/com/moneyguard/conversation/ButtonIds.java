@@ -14,6 +14,8 @@ final class ButtonIds {
 	static final String PICK_PARENT = "p";
 	static final String SET_CATEGORY = "t";
 	static final String DELETE_DATA = "dd";
+	static final String DELETE_YES = "dd:yes";
+	static final String DELETE_NO = "dd:no";
 
 	private ButtonIds() {
 	}

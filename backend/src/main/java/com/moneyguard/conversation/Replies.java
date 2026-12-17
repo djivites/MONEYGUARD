@@ -44,6 +44,14 @@ final class Replies {
 	static final String MEDIA_NOT_YET =
 			"Voice notes and receipt photos are coming soon. For now, please type it, like \"spent 250 on lunch\".";
 
+	static final String NOTHING_TO_UNDO = "There's nothing to undo yet.";
+
+	static final String CONFIRM_DELETE = "⚠️ This erases all your expenses and settings for good. Are you sure?";
+
+	static final String DELETED = "🗑️ Done. Everything is erased. Send a message anytime to start fresh.";
+
+	static final String KEPT = "👍 Nothing was deleted.";
+
 	static String noAmount(String merchant) {
 		String what = merchant == null ? "that" : "\"" + merchant + "\"";
 		return "I couldn't find an amount for " + what + ". Send it again with the amount, like \"lunch 250\".";

@@ -17,6 +17,7 @@ import com.moneyguard.messaging.MessagingChannel;
 import com.moneyguard.messaging.ReplyButton;
 import com.moneyguard.transactions.ExpenseService;
 import com.moneyguard.transactions.ExpenseView;
+import com.moneyguard.users.AccountDeletionService;
 import com.moneyguard.users.User;
 
 /**
@@ -34,14 +35,16 @@ class ButtonActions {
 	private final PendingExpenseStore drafts;
 	private final CategoryRepository categories;
 	private final CategorizerAgent categorizer;
+	private final AccountDeletionService deletion;
 
 	ButtonActions(MessagingChannel channel, ExpenseService expenses, PendingExpenseStore drafts,
-			CategoryRepository categories, CategorizerAgent categorizer) {
+			CategoryRepository categories, CategorizerAgent categorizer, AccountDeletionService deletion) {
 		this.channel = channel;
 		this.expenses = expenses;
 		this.drafts = drafts;
 		this.categories = categories;
 		this.categorizer = categorizer;
+		this.deletion = deletion;
 	}
 
 	void handle(Context context, User user) {
@@ -60,6 +63,15 @@ class ButtonActions {
 		String chat = context.message().senderId();
 		String ref = press.messageRef();
 		LocalDate today = LocalDate.now(ConversationService.zoneOf(user));
+		if (ButtonIds.DELETE_YES.equals(press.data())) {
+			channel.edit(chat, ref, Replies.DELETED, List.of());
+			deletion.deleteEverything(user.getId());
+			return null;
+		}
+		if (ButtonIds.DELETE_NO.equals(press.data())) {
+			channel.edit(chat, ref, Replies.KEPT, List.of());
+			return null;
+		}
 		ButtonIds.Parsed button = ButtonIds.parse(press.data());
 		if (button == null) {
 			return "That button no longer works.";
