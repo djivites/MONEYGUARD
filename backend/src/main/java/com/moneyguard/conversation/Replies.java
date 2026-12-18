@@ -30,7 +30,16 @@ final class Replies {
 			• auto 80, tea 20
 			• kal 500 ka petrol upi
 			Tap ↩️ Undo or ✏️ Category on any entry to fix it.
-			Commands: "undo" removes your last entry, "delete my data" erases everything.""";
+			Commands: "login" opens your dashboard, "undo" removes your last entry, \
+			"delete my data" erases everything.""";
+
+	static final String TOO_MANY_CODES = "You've asked for several codes already. Please try again in 15 minutes.";
+
+	static String loginCode(String code, long minutes, String dashboardUrl) {
+		return "🔑 Your login code: " + code + "\n"
+				+ "Enter it at " + dashboardUrl + "/login. It works once, for " + minutes + " minutes.\n"
+				+ "Don't share it: anyone with this code can see your expenses.";
+	}
 
 	static final String QUESTIONS_NOT_YET =
 			"I can't answer spending questions yet; that's coming soon. For now, send me what you spend.";

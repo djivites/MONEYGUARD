@@ -20,6 +20,12 @@ public class TestChannelConfiguration {
 		return new InMemoryPendingExpenseStore();
 	}
 
+	@Bean
+	@Primary
+	InMemoryAuthStores inMemoryAuthStores() {
+		return new InMemoryAuthStores();
+	}
+
 	/** Integration tests never call the real LLM: this replaces it everywhere. */
 	@Bean
 	@Primary

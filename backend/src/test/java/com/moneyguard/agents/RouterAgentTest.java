@@ -50,6 +50,9 @@ class RouterAgentTest {
 			"/start           | help",
 			"help             | help",
 			"undo             | undo",
+			"Login            | login",
+			"/login           | login",
+			"dashboard        | login",
 			"Delete my data   | delete_data",
 			"delete my data!  | delete_data"
 	})

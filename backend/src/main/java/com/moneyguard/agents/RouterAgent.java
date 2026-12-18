@@ -22,6 +22,8 @@ public class RouterAgent {
 
 	private static final Map<String, String> COMMANDS = Map.ofEntries(
 			Map.entry("/start", "help"), Map.entry("/help", "help"), Map.entry("help", "help"),
+			Map.entry("/login", "login"), Map.entry("login", "login"), Map.entry("log in", "login"),
+			Map.entry("dashboard", "login"), Map.entry("/dashboard", "login"),
 			Map.entry("undo", "undo"), Map.entry("/undo", "undo"),
 			Map.entry("delete my data", "delete_data"), Map.entry("/deletemydata", "delete_data"),
 			Map.entry("delete all my data", "delete_data"));
