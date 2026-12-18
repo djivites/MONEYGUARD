@@ -1,0 +1,167 @@
+package com.moneyguard.conversation;
+
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+
+import com.moneyguard.agents.CategorizerAgent;
+import com.moneyguard.agents.ExtractedExpense;
+import com.moneyguard.agents.ExtractionAgent;
+import com.moneyguard.agents.Route;
+import com.moneyguard.agents.RouterAgent;
+import com.moneyguard.messaging.IncomingMessage;
+import com.moneyguard.messaging.MessageHandler;
+import com.moneyguard.messaging.MessagingChannel;
+import com.moneyguard.messaging.ReplyButton;
+import com.moneyguard.transactions.ExpenseService;
+import com.moneyguard.transactions.ExpenseView;
+import com.moneyguard.users.User;
+import com.moneyguard.users.UserRepository;
+
+/**
+ * Talks to the user. A text message goes router → extraction → categorizer; a confident result
+ * is saved at once with Undo/Category buttons, a doubtful one is held as a draft and the user is
+ * asked once with buttons (FR-5, FR-6). No database transaction is held open across AI calls.
+ */
+@Service
+public class ConversationService implements MessageHandler {
+
+	/** Extraction confidence at or above which an expense is saved without asking. */
+	static final double CONFIDENT = 0.8;
+
+	static final ZoneId DEFAULT_ZONE = ZoneId.of("Asia/Kolkata");
+
+	private final UserRepository users;
+	private final MessagingChannel channel;
+	private final RouterAgent router;
+	private final ExtractionAgent extraction;
+	private final CategorizerAgent categorizer;
+	private final ExpenseService expenses;
+	private final PendingExpenseStore drafts;
+	private final ButtonActions buttons;
+
+	public ConversationService(UserRepository users, MessagingChannel channel, RouterAgent router,
+			ExtractionAgent extraction, CategorizerAgent categorizer, ExpenseService expenses,
+			PendingExpenseStore drafts, ButtonActions buttons) {
+		this.users = users;
+		this.channel = channel;
+		this.router = router;
+		this.extraction = extraction;
+		this.categorizer = categorizer;
+		this.expenses = expenses;
+		this.drafts = drafts;
+		this.buttons = buttons;
+	}
+
+	@Override
+	public void handle(Context context) {
+		IncomingMessage message = context.message();
+		User user = users.findById(context.userId()).orElseThrow();
+		String chat = message.senderId();
+
+		if (user.getConsentAt() == null) {
+			channel.send(chat, Replies.welcome(user.getName()));
+			user.setConsentAt(Instant.now());
+			users.save(user);
+		}
+
+		switch (message.type()) {
+			case TEXT -> handleText(context, user);
+			case BUTTON_REPLY -> buttons.handle(context, user);
+			case VOICE, IMAGE -> channel.send(chat, Replies.MEDIA_NOT_YET);
+			case UNSUPPORTED -> channel.send(chat, Replies.HELP);
+		}
+	}
+
+	private void handleText(Context context, User user) {
+		String chat = context.message().senderId();
+		Route route = router.route(user.getId(), context.messageId(), context.message().text());
+		switch (route.intent()) {
+			case EXPENSE -> logExpenses(context, user);
+			case QUESTION -> channel.send(chat, Replies.QUESTIONS_NOT_YET);
+			case CORRECTION -> channel.send(chat, Replies.HOW_TO_CORRECT);
+			case COMMAND -> runCommand(chat, user, route.command());
+			case GREETING -> channel.send(chat, Replies.HELP);
+			case OTHER -> channel.send(chat, Replies.NOT_UNDERSTOOD);
+		}
+	}
+
+	private void runCommand(String chat, User user, String command) {
+		switch (command == null ? "help" : command) {
+			case "undo" -> {
+				channel.send(chat, expenses.undoLast(user.getId())
+					.map(v -> Replies.removed(v.amount(), v.currency(), v.merchant()))
+					.orElse(Replies.NOTHING_TO_UNDO));
+			}
+			case "delete_data" -> channel.send(chat, Replies.CONFIRM_DELETE,
+					List.of(List.of(new ReplyButton(ButtonIds.DELETE_YES, "🗑️ Yes, erase everything"),
+							new ReplyButton(ButtonIds.DELETE_NO, "Keep my data"))));
+			default -> channel.send(chat, Replies.HELP);
+		}
+	}
+
+	private void logExpenses(Context context, User user) {
+		String chat = context.message().senderId();
+		ZoneId zone = zoneOf(user);
+		LocalDate today = LocalDate.now(zone);
+
+		List<ExtractedExpense> found = extraction.extract(user.getId(), context.messageId(),
+				context.message().text(), zone);
+		if (found.isEmpty()) {
+			channel.send(chat, Replies.NOT_UNDERSTOOD);
+			return;
+		}
+		for (ExtractedExpense e : found) {
+			if (e.amount() == null) {
+				channel.send(chat, Replies.noAmount(e.merchant()));
+				continue;
+			}
+			CategorizerAgent.Result category = categorizer.categorize(user.getId(), context.messageId(),
+					e.merchant(), e.categoryHint());
+			if (e.confidence() >= CONFIDENT) {
+				ExpenseView saved = expenses.record(user.getId(), new ExpenseService.NewExpense(e.amount(),
+						e.currency(), e.merchant(), e.date(), e.paymentMode(), e.confidence()),
+						category.category(), context.messageId());
+				channel.send(chat, Replies.saved(saved.amount(), saved.currency(), saved.merchant(),
+						saved.category(), saved.date(), saved.paymentMode(), today), savedButtons(saved.id()));
+			}
+			else {
+				PendingExpense draft = new PendingExpense(PendingExpense.newToken(), user.getId(),
+						context.messageId(), e.amount(), e.currency(), e.merchant(), e.date(), e.paymentMode(),
+						category.category().getId(), e.confidence());
+				drafts.save(draft);
+				channel.send(chat, Replies.confirm(e.amount(), e.currency(), e.merchant(),
+						category.category().getName(), e.date(), e.paymentMode(), today), draftButtons(draft.token()));
+			}
+		}
+	}
+
+	static List<List<ReplyButton>> savedButtons(UUID transactionId) {
+		String target = ButtonIds.transaction(transactionId);
+		return List.of(List.of(
+				new ReplyButton(ButtonIds.of(ButtonIds.UNDO, target), "↩️ Undo"),
+				new ReplyButton(ButtonIds.of(ButtonIds.CHOOSE_CATEGORY, target), "✏️ Category")));
+	}
+
+	static List<List<ReplyButton>> draftButtons(String token) {
+		String target = ButtonIds.draft(token);
+		return List.of(
+				List.of(new ReplyButton(ButtonIds.of(ButtonIds.SAVE, target), "✅ Save"),
+						new ReplyButton(ButtonIds.of(ButtonIds.CHOOSE_CATEGORY, target), "✏️ Category")),
+				List.of(new ReplyButton(ButtonIds.of(ButtonIds.CANCEL, target), "❌ Cancel")));
+	}
+
+	static ZoneId zoneOf(User user) {
+		try {
+			return user.getTimezone() == null ? DEFAULT_ZONE : ZoneId.of(user.getTimezone());
+		}
+		catch (DateTimeException e) {
+			return DEFAULT_ZONE;
+		}
+	}
+}

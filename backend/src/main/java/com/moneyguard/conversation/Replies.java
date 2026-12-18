@@ -1,0 +1,123 @@
+package com.moneyguard.conversation;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+
+import com.moneyguard.transactions.PaymentMode;
+
+/** The bot's wording, kept in one place so replies stay short and consistent (PRD NFR usability). */
+final class Replies {
+
+	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
+
+	private Replies() {
+	}
+
+	static String welcome(String name) {
+		String hello = name == null || name.isBlank() ? "Hi!" : "Hi " + name + "!";
+		return hello + " I'm MoneyGuard 👋\n"
+				+ "Tell me what you spend, like \"spent 250 on lunch\" or \"auto 80, tea 20\", and I'll log it.\n\n"
+				+ "🔒 Privacy: I keep only your expenses and an encrypted copy of this chat's id. "
+				+ "An AI service reads your messages with personal details (phone, account, card numbers) hidden. "
+				+ "Send \"delete my data\" anytime to erase everything. By continuing you agree to this.";
+	}
+
+	static final String HELP = """
+			Send what you spent, in any words:
+			• spent 250 on lunch
+			• auto 80, tea 20
+			• kal 500 ka petrol upi
+			Tap ↩️ Undo or ✏️ Category on any entry to fix it.
+			Commands: "undo" removes your last entry, "delete my data" erases everything.""";
+
+	static final String QUESTIONS_NOT_YET =
+			"I can't answer spending questions yet; that's coming soon. For now, send me what you spend.";
+
+	static final String HOW_TO_CORRECT =
+			"To fix an entry, tap ✏️ Category on it, or ↩️ Undo and send it again with the right amount.";
+
+	static final String NOT_UNDERSTOOD =
+			"I didn't catch an expense there. Try something like \"spent 250 on lunch\". Send \"help\" for more.";
+
+	static final String MEDIA_NOT_YET =
+			"Voice notes and receipt photos are coming soon. For now, please type it, like \"spent 250 on lunch\".";
+
+	static final String NOTHING_TO_UNDO = "There's nothing to undo yet.";
+
+	static final String CONFIRM_DELETE = "⚠️ This erases all your expenses and settings for good. Are you sure?";
+
+	static final String DELETED = "🗑️ Done. Everything is erased. Send a message anytime to start fresh.";
+
+	static final String KEPT = "👍 Nothing was deleted.";
+
+	static String noAmount(String merchant) {
+		String what = merchant == null ? "that" : "\"" + merchant + "\"";
+		return "I couldn't find an amount for " + what + ". Send it again with the amount, like \"lunch 250\".";
+	}
+
+	static String saved(BigDecimal amount, String currency, String merchant, String category, LocalDate date,
+			PaymentMode mode, LocalDate today) {
+		return "✅ Saved " + line(amount, currency, merchant, category, date, mode, today);
+	}
+
+	static String confirm(BigDecimal amount, String currency, String merchant, String category, LocalDate date,
+			PaymentMode mode, LocalDate today) {
+		return "Save " + line(amount, currency, merchant, category, date, mode, today) + "?";
+	}
+
+	static String removed(BigDecimal amount, String currency, String merchant) {
+		return "↩️ Removed " + money(amount, currency) + " · " + label(merchant);
+	}
+
+	static String line(BigDecimal amount, String currency, String merchant, String category, LocalDate date,
+			PaymentMode mode, LocalDate today) {
+		StringBuilder line = new StringBuilder(money(amount, currency)).append(" · ").append(label(merchant));
+		if (category != null) {
+			line.append(" · ").append(category);
+		}
+		if (mode != null) {
+			line.append(" · ").append(mode.name());
+		}
+		if (date != null && !date.equals(today)) {
+			line.append(" · ").append(date.equals(today.minusDays(1)) ? "yesterday" : DAY.format(date));
+		}
+		return line.toString();
+	}
+
+	static String money(BigDecimal amount, String currency) {
+		BigDecimal value = amount.setScale(2, java.math.RoundingMode.HALF_UP);
+		boolean wholeRupees = value.stripTrailingZeros().scale() <= 0;
+		String plain = value.abs().toPlainString();
+		String rupees = plain.substring(0, plain.indexOf('.'));
+		String number = indianGrouping(rupees) + (wholeRupees ? "" : plain.substring(plain.indexOf('.')));
+		if (value.signum() < 0) {
+			number = "-" + number;
+		}
+		return currency == null || "INR".equals(currency) ? "₹" + number : currency + " " + number;
+	}
+
+	/** 1,50,000 style: the last three digits, then groups of two (lakh, crore). */
+	static String indianGrouping(String digits) {
+		if (digits.length() <= 3) {
+			return digits;
+		}
+		String head = digits.substring(0, digits.length() - 3);
+		String tail = digits.substring(digits.length() - 3);
+		StringBuilder grouped = new StringBuilder();
+		int first = head.length() % 2 == 0 ? 2 : 1;
+		grouped.append(head, 0, first);
+		for (int i = first; i < head.length(); i += 2) {
+			grouped.append(',').append(head, i, i + 2);
+		}
+		return grouped.append(',').append(tail).toString();
+	}
+
+	static String label(String merchant) {
+		if (merchant == null || merchant.isBlank()) {
+			return "Expense";
+		}
+		return Character.toUpperCase(merchant.charAt(0)) + merchant.substring(1);
+	}
+}

@@ -1,0 +1,21 @@
+# No Redis server in tests yet; Redis-backed features add their own test setup.
+management:
+  health:
+    redis:
+      enabled: false
+
+moneyguard:
+  processing:
+    # Process messages inline so tests see the result immediately.
+    async: false
+  hashing:
+    secret: test-secret
+  encryption:
+    # Test-only key (32 zero bytes). Real keys live in backend/.env.
+    key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+
+spring:
+  ai:
+    openai:
+      # Tests never call the real LLM; agents are tested with a fake LlmProvider.
+      api-key: test-key
