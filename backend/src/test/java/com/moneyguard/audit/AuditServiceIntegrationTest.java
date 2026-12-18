@@ -23,10 +23,11 @@ class AuditServiceIntegrationTest {
 	void recordsTheDecisionAsJson() {
 		User user = users.save(new User());
 
-		audit.record(user.getId(), "router", "message:7", Map.of("intent", "EXPENSE"), 0.934);
+		String ref = "test:" + user.getId(); // unique: other tests share this database
+		audit.record(user.getId(), "router", ref, Map.of("intent", "EXPENSE"), 0.934);
 
 		AuditLog entry = logs.findAll().stream()
-			.filter(l -> "message:7".equals(l.getInputRef())).findFirst().orElseThrow();
+			.filter(l -> ref.equals(l.getInputRef())).findFirst().orElseThrow();
 		assertThat(entry.getAgent()).isEqualTo("router");
 		assertThat(entry.getOutput()).contains("\"intent\"", "EXPENSE");
 		assertThat(entry.getConfidence()).isEqualByComparingTo(new BigDecimal("0.93"));
