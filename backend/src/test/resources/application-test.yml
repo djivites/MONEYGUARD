@@ -5,6 +5,8 @@ management:
       enabled: false
 
 moneyguard:
+  auth:
+    jwt-secret: test-only-jwt-secret-of-at-least-32-characters
   processing:
     # Process messages inline so tests see the result immediately.
     async: false

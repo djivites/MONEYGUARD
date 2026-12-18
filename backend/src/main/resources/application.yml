@@ -7,6 +7,10 @@ spring:
   threads:
     virtual:
       enabled: true
+  mvc:
+    # Errors as RFC 9457 JSON ({"status", "detail", ...}).
+    problemdetails:
+      enabled: true
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/moneyguard}
     username: ${SPRING_DATASOURCE_USERNAME:moneyguard}
@@ -80,5 +84,12 @@ moneyguard:
     # polling (local development) | webhook (deployed server)
     mode: ${MONEYGUARD_TELEGRAM_MODE:polling}
     api-base-url: https://api.telegram.org
+  auth:
+    # Signs dashboard logins (64 random hex chars). Changing it logs everyone out.
+    jwt-secret: ${MONEYGUARD_JWT_SECRET:}
+    session-length: 7d
+    cookie-secure: ${MONEYGUARD_COOKIE_SECURE:true}
+    # Address of the website, shown by the bot next to a login code.
+    dashboard-url: ${MONEYGUARD_DASHBOARD_URL:http://localhost:5173}
   cors:
     allowed-origins: ${MONEYGUARD_CORS_ORIGINS:http://localhost:5173}

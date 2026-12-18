@@ -14,6 +14,8 @@ import com.moneyguard.agents.ExtractedExpense;
 import com.moneyguard.agents.ExtractionAgent;
 import com.moneyguard.agents.Route;
 import com.moneyguard.agents.RouterAgent;
+import com.moneyguard.auth.AuthProperties;
+import com.moneyguard.auth.LoginCodeService;
 import com.moneyguard.messaging.IncomingMessage;
 import com.moneyguard.messaging.MessageHandler;
 import com.moneyguard.messaging.MessagingChannel;
@@ -44,10 +46,13 @@ public class ConversationService implements MessageHandler {
 	private final ExpenseService expenses;
 	private final PendingExpenseStore drafts;
 	private final ButtonActions buttons;
+	private final LoginCodeService loginCodes;
+	private final AuthProperties auth;
 
 	public ConversationService(UserRepository users, MessagingChannel channel, RouterAgent router,
 			ExtractionAgent extraction, CategorizerAgent categorizer, ExpenseService expenses,
-			PendingExpenseStore drafts, ButtonActions buttons) {
+			PendingExpenseStore drafts, ButtonActions buttons,
+			LoginCodeService loginCodes, AuthProperties auth) {
 		this.users = users;
 		this.channel = channel;
 		this.router = router;
@@ -56,6 +61,8 @@ public class ConversationService implements MessageHandler {
 		this.expenses = expenses;
 		this.drafts = drafts;
 		this.buttons = buttons;
+		this.loginCodes = loginCodes;
+		this.auth = auth;
 	}
 
 	@Override
@@ -98,6 +105,9 @@ public class ConversationService implements MessageHandler {
 					.map(v -> Replies.removed(v.amount(), v.currency(), v.merchant()))
 					.orElse(Replies.NOTHING_TO_UNDO));
 			}
+			case "login" -> channel.send(chat, loginCodes.issue(user.getId())
+				.map(code -> Replies.loginCode(code, LoginCodeService.VALID_FOR.toMinutes(), auth.dashboardUrl()))
+				.orElse(Replies.TOO_MANY_CODES));
 			case "delete_data" -> channel.send(chat, Replies.CONFIRM_DELETE,
 					List.of(List.of(new ReplyButton(ButtonIds.DELETE_YES, "🗑️ Yes, erase everything"),
 							new ReplyButton(ButtonIds.DELETE_NO, "Keep my data"))));
