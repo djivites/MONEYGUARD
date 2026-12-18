@@ -60,6 +60,22 @@ and is tagged (`v0.1`, `v0.2`, ...).
   amounts; the first run scored 88.1%. The prompt and rules were tuned on the misses of this
   same set, so expect a lower score on new messages; add real ones to the set as they come in.
 
+## Phase 2 deliverables
+
+- Login without passwords: "login" in the chat returns a one-time code (8 characters, 5 minutes,
+  single use, stored only as a hash in Redis). The website swaps it for a signed token (JWT) in
+  an HttpOnly, SameSite=Strict cookie that lasts 7 days. Asking for codes and trying them are
+  both rate-limited. "delete my data" ends every session.
+- API, always limited to the logged-in user: `/api/summary` (total, categories, six-month trend,
+  comparison with the previous month), `/api/expenses` (filter, search, page, edit, delete),
+  `/api/categories`, `/api/me`.
+- Website: month by month total and trend, spending by category, and the expense list with
+  search, filter, edit and delete. Works on phones and in dark mode, and reloads its data when
+  the tab is opened again.
+- For Phase 6: the website and the API must share one address (a Render rewrite of `/api`), or
+  the login cookie will not be sent. Behind Render's proxy, set
+  `server.forward-headers-strategy` so login limits count real visitor addresses.
+
 ## Rules that hold in every phase
 
 - The schema lives in the JPA entities; no hand-written DDL or seed SQL.

@@ -85,6 +85,14 @@ cd backend && ./mvnw test -Plive -Dtest=AccuracyLiveTest -Dsurefire.failIfNoSpec
 `AccuracyLiveTest` runs the labeled messages through the real agents and writes
 `backend/target/accuracy-report.txt`; Phase 1 needs at least 90% fully right.
 
+On Windows, start the frontend tests from a path with a capital drive letter (`cd D:\MONEYGUARD\frontend`).
+From `d:\...` Vitest stops with "failed to find the current suite".
+
+## Opening your dashboard
+
+With the bot connected (below) and both servers running, send "login" to the bot and type the
+code it returns at http://localhost:5173/login.
+
 ## Talking to the bot
 
 Set `MONEYGUARD_MESSAGING_CHANNEL=telegram` and `TELEGRAM_BOT_TOKEN` in `backend/.env`, start the
