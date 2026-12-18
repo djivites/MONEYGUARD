@@ -1,0 +1,123 @@
+import { useSearchParams } from 'react-router-dom'
+import { api, type Me } from '../lib/api.ts'
+import { botLink } from '../lib/bot.ts'
+import { addMonths, dayLabel, money, monthLabel } from '../lib/format.ts'
+import { useSession } from '../lib/session.tsx'
+import { useLoad } from '../lib/useLoad.ts'
+import CategoryBars from './CategoryBars.tsx'
+import ExpenseList from './ExpenseList.tsx'
+import TrendChart from './TrendChart.tsx'
+
+export default function Dashboard({ me }: { me: Me }) {
+  const { signedOut } = useSession()
+  const [params, setParams] = useSearchParams()
+  const thisMonth = me.today.slice(0, 7)
+  const asked = params.get('month') ?? ''
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) && asked <= thisMonth ? asked : thisMonth
+  const category = params.get('category') ?? ''
+
+  const summary = useLoad(month, (signal) => api.summary(month, signal), signedOut)
+  const data = summary.data
+
+  function update(changes: Record<string, string>) {
+    setParams((old) => {
+      const next = new URLSearchParams(old)
+      for (const [key, value] of Object.entries(changes)) {
+        if (value) next.set(key, value)
+        else next.delete(key)
+      }
+      return next
+    })
+  }
+  const showMonth = (to: string) => update({ month: to === thisMonth ? '' : to })
+
+  return (
+    <div className="dashboard">
+      <section className="overview">
+        <div className="inner">
+          <div>
+            <nav className="month-nav" aria-label="Month">
+              <button type="button" onClick={() => showMonth(addMonths(month, -1))} aria-label="Previous month">
+                ‹
+              </button>
+              <h1>{monthLabel(month)}</h1>
+              <button
+                type="button"
+                onClick={() => showMonth(addMonths(month, 1))}
+                disabled={month === thisMonth}
+                aria-label="Next month"
+              >
+                ›
+              </button>
+            </nav>
+            {data && (
+              <div aria-busy={summary.loading}>
+                <p className="total">{money(data.total)}</p>
+                <p>
+                  spent on {data.count} {data.count === 1 ? 'expense' : 'expenses'}
+                </p>
+                <p>{comparison(data.total, data.previousTotal, data.previousThrough, data.month === thisMonth)}</p>
+                {data.otherCurrencies.length > 0 && (
+                  <p>Not included: {data.otherCurrencies.map((c) => money(c.total, c.currency)).join(', ')}</p>
+                )}
+              </div>
+            )}
+            {summary.error && (
+              <p role="alert">
+                {summary.error}{' '}
+                <button type="button" className="link-button" onClick={summary.reload}>
+                  Try again
+                </button>
+              </p>
+            )}
+          </div>
+          {data && <TrendChart trend={data.trend} selected={month} onSelect={showMonth} />}
+        </div>
+      </section>
+
+      <div className="inner columns">
+        <section aria-labelledby="by-category">
+          <h2 id="by-category">By category</h2>
+          {data && data.categories.length > 0 && (
+            <CategoryBars
+              categories={data.categories}
+              total={data.total}
+              selected={category}
+              onSelect={(id) => update({ category: id === category ? '' : id })}
+            />
+          )}
+          {data && data.categories.length === 0 && (
+            <p className="muted">
+              Nothing logged in {monthLabel(month)}.{' '}
+              {month === thisMonth && (
+                <>
+                  Send{' '}
+                  <a href={botLink('lunch 250')} target="_blank" rel="noreferrer">
+                    “lunch 250” to the bot
+                  </a>{' '}
+                  and it will show up here.
+                </>
+              )}
+            </p>
+          )}
+        </section>
+        <ExpenseList
+          month={month}
+          today={me.today}
+          category={category}
+          search={params.get('q') ?? ''}
+          onFilter={update}
+          onChanged={summary.reload}
+        />
+      </div>
+    </div>
+  )
+}
+
+function comparison(total: number, previous: number, through: string, running: boolean): string {
+  const before = running ? `by ${dayLabel(through)}` : `in ${monthLabel(through.slice(0, 7))}`
+  if (previous === 0) return `You had spent nothing ${before}.`
+  const difference = Math.round((total - previous) * 100) / 100
+  if (difference === 0) return `The same as you had spent ${before}.`
+  return `${money(Math.abs(difference))} ${difference > 0 ? 'more' : 'less'} than you had spent ${before}.`
+}
