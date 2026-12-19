@@ -81,7 +81,7 @@ class ExpenseLoggingIntegrationTest {
 		assertThat(drafts.drafts).hasSize(1);
 		RecordingChannel.Sent ask = channel.last();
 		assertThat(ask.text()).isEqualTo("Save ₹250 · Cafe · Eating out?");
-		assertThat(ask.buttonTitles()).containsExactly("✅ Save", "✏️ Category", "❌ Cancel");
+		assertThat(ask.buttonTitles()).containsExactly("✅ Save", "❌ Cancel", "✏️ Amount", "✏️ Category");
 	}
 
 	@Test

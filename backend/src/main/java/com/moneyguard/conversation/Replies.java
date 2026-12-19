@@ -31,7 +31,7 @@ final class Replies {
 			• spent 250 on lunch
 			• auto 80, tea 20
 			• kal 500 ka petrol upi
-			Tap ↩️ Undo or ✏️ Category on any entry to fix it.
+			Tap the buttons under an entry to fix or undo it.
 			Commands: "login" opens your dashboard, "undo" removes your last entry, \
 			"delete my data" erases everything.""";
 
@@ -47,7 +47,7 @@ final class Replies {
 			"I can't answer spending questions yet; that's coming soon. For now, send me what you spend.";
 
 	static final String HOW_TO_CORRECT =
-			"To fix an entry, tap ✏️ Category on it, or ↩️ Undo and send it again with the right amount.";
+			"To fix an entry, tap ✏️ Amount or ✏️ Category on it. Already saved? Tap ↩️ Undo and send it again.";
 
 	static final String NOT_UNDERSTOOD =
 			"I didn't catch an expense there. Try something like \"spent 250 on lunch\". Send \"help\" for more.";
@@ -64,6 +64,13 @@ final class Replies {
 	/** Shown above the answer to a voice note, so the user can see if something was misheard. */
 	static String heard(String text) {
 		return "🎤 “" + (text.length() <= 300 ? text : text.substring(0, 300) + "…") + "”\n";
+	}
+
+	static final String SEND_AMOUNT = "✏️ Send the right amount, like 250.";
+
+	/** Replaces the old question once the amount is corrected; the new question follows below. */
+	static String amountChanged(BigDecimal from, BigDecimal to, String currency, String merchant) {
+		return "✏️ " + label(merchant) + ": " + money(from, currency) + " → " + money(to, currency);
 	}
 
 	static final String NOTHING_TO_UNDO = "There's nothing to undo yet.";
