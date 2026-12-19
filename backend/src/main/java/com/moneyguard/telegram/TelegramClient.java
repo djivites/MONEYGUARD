@@ -84,7 +84,15 @@ public class TelegramClient {
 		body.put("message_id", messageId);
 		body.put("text", text);
 		body.put("reply_markup", Map.of("inline_keyboard", keyboard == null ? List.of() : keyboard));
-		call("editMessageText", body, new ParameterizedTypeReference<Response<Object>>() { });
+		try {
+			call("editMessageText", body, new ParameterizedTypeReference<Response<Object>>() { });
+		}
+		catch (TelegramApiException e) {
+			// Tapping the same button twice: the message already looks as wanted.
+			if (!e.getMessage().contains("message is not modified")) {
+				throw e;
+			}
+		}
 	}
 
 	/** Stops the button's loading spinner, optionally showing a short toast. */

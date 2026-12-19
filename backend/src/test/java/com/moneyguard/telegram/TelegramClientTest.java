@@ -77,6 +77,18 @@ class TelegramClientTest {
 	}
 
 	@Test
+	void editingAMessageToWhatItAlreadySaysIsFine() {
+		String url = BASE + "/bot" + TOKEN + "/editMessageText";
+		server.expect(requestTo(url)).andRespond(withStatus(HttpStatus.BAD_REQUEST)
+			.body("{\"ok\":false,\"description\":\"Bad Request: message is not modified: same content\"}"));
+		server.expect(requestTo(url)).andRespond(withStatus(HttpStatus.BAD_REQUEST)
+			.body("{\"ok\":false,\"description\":\"Bad Request: message to edit not found\"}"));
+
+		client.editMessage(42, 7, "same", List.of());
+		assertThatThrownBy(() -> client.editMessage(42, 7, "gone", List.of())).hasMessageContaining("not found");
+	}
+
+	@Test
 	void errorsNeverContainTheToken() {
 		server.expect(requestTo(BASE + "/bot" + TOKEN + "/sendMessage"))
 			.andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON)
