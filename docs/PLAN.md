@@ -1,7 +1,8 @@
 # MoneyGuard build plan
 
 Decisions (2026-12-16): chat channel is **Telegram only** (the PRD's WhatsApp channel is dropped);
-AI is **Groq** for text agents and **Gemini** for receipt photos; voice compares Sarvam, Gemini and Groq Whisper.
+AI is **Groq** for text agents and **Gemini** for receipt photos; **Sarvam** for voice notes
+(chosen in Phase 3 over Gemini and Groq Whisper).
 
 Nine phases. Each phase is built on its own branch, cut from `main` after the previous phase
 has merged. A phase merges to `main` through a pull request only when its exit check passes,
@@ -75,6 +76,32 @@ and is tagged (`v0.1`, `v0.2`, ...).
 - For Phase 6: the website and the API must share one address (a Render rewrite of `/api`), or
   the login cookie will not be sent. Behind Render's proxy, set
   `server.forward-headers-strategy` so login limits count real visitor addresses.
+
+## Phase 3 deliverables
+
+- Voice notes: download from Telegram, turn into text with Sarvam (`saaras:v4`), then the same
+  router, extraction and categorizer as typed messages. The recording is kept in memory only;
+  the audit log gets its language and length, not the words.
+- Every answer quotes what was heard, and a spoken expense is **always** confirmed with
+  Save / Category / Cancel: a misheard amount looks just as certain as a right one.
+- Notes over 30 seconds (Sarvam's limit per request) and notes without words get a friendly
+  reply. If Sarvam is down, the normal 3 attempts apply.
+- The router understands Hindi script, and merchants are always named in English letters so that
+  merchant rules and learned categories keep matching.
+- How Sarvam was chosen (2026-12-18): 18 English, Hindi and Hinglish phrases, each clean and with
+  background noise. The voices were computer-made, half of them by Sarvam itself, so real
+  speech may score lower.
+
+  | Service | Amounts right | Typical time |
+  |---------|---------------|--------------|
+  | Sarvam `saaras:v4` | 36/36 | 0.4 s |
+  | Gemini `gemini-3.5-flash-lite` | 35/36 | 1.3 s |
+  | Groq `whisper-large-v3` | 30/36 | 0.4 s |
+  | Groq `whisper-large-v3-turbo` | 25/36 | 0.4 s |
+
+- Accuracy check: `VoiceAccuracyLiveTest` sends the 18 noisy recordings in
+  `backend/src/test/resources/eval/voice/` to Sarvam and takes six of them all the way to an
+  expense. On 2026-12-19 those six took 1.5 to 5.3 seconds, without Telegram's own sending time.
 
 ## Rules that hold in every phase
 

@@ -9,7 +9,7 @@ to the Telegram bot; AI agents extract, categorize and save it. A web dashboard 
 | Database  | PostgreSQL |
 | Cache     | Redis (from Phase 1) |
 | Chat      | Telegram Bot API (the only channel) |
-| AI        | Groq (text agents), Gemini (receipt photos), Sarvam / Gemini / Groq Whisper (voice) |
+| AI        | Groq (text agents), Gemini (receipt photos), Sarvam (voice notes) |
 | Frontend  | React, TypeScript, Vite, Recharts, PWA |
 | Hosting   | Render |
 
@@ -19,7 +19,8 @@ The build plan and branch-per-phase workflow are in [docs/PLAN.md](docs/PLAN.md)
 
 ```
 backend/    Spring Boot app (com.moneyguard)
-  ai/           LLM, speech-to-text and vision interfaces
+  ai/           LLM and vision interfaces
+  speech/       voice notes to text (Sarvam)
   messaging/    chat channel interface (Telegram / console) and inbound messages
   users/        users and hashed Telegram chat links
   transactions/ expenses
@@ -118,5 +119,7 @@ All backend settings come from environment variables or `backend/.env`. See
   copy for replies; message content waiting to be processed is encrypted too.
 - Personal details are masked before any text reaches the AI provider.
 - "delete my data" removes the user and all of their records (database cascade).
-- Voice notes and photos are processed in memory and never stored.
+- Voice notes are sent to a speech service (Sarvam) to become text. Personal details spoken in one
+  cannot be hidden from that service; they are masked before the text reaches the AI provider.
+  MoneyGuard holds the recording in memory only and never stores it.
 - Insights are informational only, not investment advice.
