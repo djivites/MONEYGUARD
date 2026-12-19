@@ -1,0 +1,22 @@
+# Photos for ReceiptAccuracyLiveTest, all computer-made and fictional; a dash means "not checked".
+# file, kind, amount, merchant pattern, date, payment mode, category
+00.jpg	EXPENSE	331	annapurna	2026-12-04	UPI	Eating out
+01.jpg	EXPENSE	685	freshkart	2026-12-11	CASH	Groceries
+02.jpg	EXPENSE	1000	balaji	2026-12-09	CARD	Fuel
+03.jpg	EXPENSE	228.15	care ?plus	2026-12-07	-	Medicines
+04.jpg	EXPENSE	240	kaveri	2026-12-12	UPI	-
+05.jpg	EXPENSE	85	ramesh	2026-12-08	UPI	Cab and auto
+06.jpg	MONEY_RECEIVED	-	-	-	-	-
+07.jpg	FAILED_PAYMENT	-	-	-	-	-
+08.jpg	EXPENSE	720	gupta	2026-12-05	-	Groceries
+09.jpg	EXPENSE	210	lakshmi	2026-12-03	CASH	Groceries
+10.jpg	EXPENSE	1286	electricity	-	-	Electricity
+11.jpg	EXPENSE	1018.25	quick ?ride	2026-12-06	WALLET	Cab and auto
+12.jpg	EXPENSE	2216	spice route	2026-12-02	-	Eating out
+13.jpg	EXPENSE	1598	mobile world	2026-11-28	CARD	-
+14.jpg	EXPENSE	949	sunrise	2026-12-12	-	-
+15.jpg	EXPENSE	75	chai point	-	-	Tea and snacks
+16.jpg	SEVERAL_PAYMENTS	-	-	-	-	-
+17.jpg	OTHER	-	-	-	-	-
+18.jpg	EXPENSE	600	mehta	2026-12-10	CASH	-
+19.jpg	EXPENSE	577.5	blue ?leaf	2026-12-13	-	-
