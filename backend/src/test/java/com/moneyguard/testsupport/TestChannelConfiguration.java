@@ -32,6 +32,12 @@ public class TestChannelConfiguration {
 		return new FakeSpeech();
 	}
 
+	@Bean
+	@Primary
+	FakeVision fakeVision() {
+		return new FakeVision();
+	}
+
 	/** Integration tests never call the real LLM: this replaces it everywhere. */
 	@Bean
 	@Primary

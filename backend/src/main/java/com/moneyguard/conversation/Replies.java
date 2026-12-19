@@ -23,11 +23,12 @@ final class Replies {
 				+ "🔒 Privacy: I keep only your expenses and an encrypted copy of this chat's id. "
 				+ "An AI service reads your messages with personal details (phone, account, card numbers) hidden. "
 				+ "Voice notes are turned into text by a speech service and I don't keep the recording. "
+				+ "Receipt photos go to Google's AI as they are, so cover anything private; I don't keep them. "
 				+ "Send \"delete my data\" anytime to erase everything. By continuing you agree to this.";
 	}
 
 	static final String HELP = """
-			Type or say what you spent, in any words:
+			Type or say what you spent, or send a photo of a bill or payment:
 			• spent 250 on lunch
 			• auto 80, tea 20
 			• kal 500 ka petrol upi
@@ -52,8 +53,23 @@ final class Replies {
 	static final String NOT_UNDERSTOOD =
 			"I didn't catch an expense there. Try something like \"spent 250 on lunch\". Send \"help\" for more.";
 
-	static final String PHOTOS_NOT_YET =
-			"Receipt photos are coming soon. For now, please type it or say it, like \"spent 250 on lunch\".";
+	static final String FROM_PHOTO = "🧾 From your photo:\n";
+
+	static final String FROM_UNCLEAR_PHOTO = "🧾 That photo is hard to read, so please check this:\n";
+
+	static final String PHOTO_WITHOUT_TOTAL =
+			"🧾 I can see a bill but not the total. Please send a clearer photo, or type it, like \"lunch 250\".";
+
+	static final String PHOTO_NOT_READ =
+			"🧾 I couldn't find a bill or payment in that photo. Try a clear, straight photo of the whole bill, or type it.";
+
+	static final String PHOTO_MONEY_RECEIVED =
+			"💰 That looks like money you received, so I didn't log it. I only track what you spend.";
+
+	static final String PHOTO_PAYMENT_FAILED = "That payment doesn't look completed, so I didn't log it.";
+
+	static final String PHOTO_SEVERAL_PAYMENTS =
+			"That's a list of payments. Please send one bill or payment per photo.";
 
 	static final String VOICE_TOO_LONG =
 			"🎤 That voice note is too long. Please keep it under " + SpeechToText.MAX_SECONDS + " seconds.";

@@ -12,6 +12,8 @@ import org.springframework.stereotype.Service;
 import com.moneyguard.agents.CategorizerAgent;
 import com.moneyguard.agents.ExtractedExpense;
 import com.moneyguard.agents.ExtractionAgent;
+import com.moneyguard.agents.ReceiptAgent;
+import com.moneyguard.agents.ReceiptAgent.Reading;
 import com.moneyguard.agents.Route;
 import com.moneyguard.agents.RouterAgent;
 import com.moneyguard.auth.AuthProperties;
@@ -52,12 +54,13 @@ public class ConversationService implements MessageHandler {
 	private final AuthProperties auth;
 	private final VoiceNotes voice;
 	private final AmountCorrection amounts;
+	private final ReceiptAgent receipts;
 
 	ConversationService(UserRepository users, MessagingChannel channel, RouterAgent router,
 			ExtractionAgent extraction, CategorizerAgent categorizer, ExpenseService expenses,
 			PendingExpenseStore drafts, ButtonActions buttons,
 			LoginCodeService loginCodes, AuthProperties auth, VoiceNotes voice,
-			AmountCorrection amounts) {
+			AmountCorrection amounts, ReceiptAgent receipts) {
 		this.users = users;
 		this.channel = channel;
 		this.router = router;
@@ -70,6 +73,7 @@ public class ConversationService implements MessageHandler {
 		this.auth = auth;
 		this.voice = voice;
 		this.amounts = amounts;
+		this.receipts = receipts;
 	}
 
 	@Override
@@ -88,7 +92,7 @@ public class ConversationService implements MessageHandler {
 			case TEXT -> handleText(context, user);
 			case BUTTON_REPLY -> buttons.handle(context, user);
 			case VOICE -> handleVoice(context, user);
-			case IMAGE -> channel.send(chat, Replies.PHOTOS_NOT_YET);
+			case IMAGE -> handlePhoto(context, user);
 			case UNSUPPORTED -> channel.send(chat, Replies.HELP);
 		}
 	}
@@ -102,6 +106,36 @@ public class ConversationService implements MessageHandler {
 		voice.listen(user.getId(), context.messageId(), message.mediaId()).ifPresentOrElse(
 				said -> handleText(new Context(context.messageId(), context.userId(), message.withText(said)), user),
 				() -> channel.send(message.senderId(), Replies.VOICE_NOT_HEARD));
+	}
+
+	private void handlePhoto(Context context, User user) {
+		IncomingMessage message = context.message();
+		String chat = message.senderId();
+		Reading reading = receipts.read(user.getId(), context.messageId(), channel.downloadMedia(message.mediaId()),
+				message.text(), LocalDate.now(zoneOf(user)));
+		switch (reading.kind()) {
+			case EXPENSE -> {
+				ExtractedExpense e = reading.expense();
+				if (e.amount() == null) {
+					channel.send(chat, Replies.PHOTO_WITHOUT_TOTAL);
+					return;
+				}
+				// A misread digit looks as sure as a right one, so photos always ask.
+				askToSave(context, user, e, categorize(context, user, e),
+						e.confidence() >= CONFIDENT ? Replies.FROM_PHOTO : Replies.FROM_UNCLEAR_PHOTO);
+			}
+			case MONEY_RECEIVED -> channel.send(chat, Replies.PHOTO_MONEY_RECEIVED);
+			case FAILED_PAYMENT -> channel.send(chat, Replies.PHOTO_PAYMENT_FAILED);
+			case SEVERAL_PAYMENTS -> channel.send(chat, Replies.PHOTO_SEVERAL_PAYMENTS);
+			case OTHER -> {
+				if (message.text() == null || message.text().isBlank()) {
+					channel.send(chat, Replies.PHOTO_NOT_READ);
+				}
+				else {
+					handleText(context, user); // a picture of the food with "lunch 250" under it
+				}
+			}
+		}
 	}
 
 	/** Also answers voice notes, whose text is what was heard; every answer then starts by quoting it. */
@@ -164,8 +198,7 @@ public class ConversationService implements MessageHandler {
 				channel.send(chat, quote + Replies.noAmount(e.merchant()));
 				continue;
 			}
-			CategorizerAgent.Result category = categorizer.categorize(user.getId(), context.messageId(),
-					e.merchant(), e.categoryHint());
+			CategorizerAgent.Result category = categorize(context, user, e);
 			if (maySaveAtOnce && e.confidence() >= CONFIDENT) {
 				ExpenseView saved = expenses.record(user.getId(), new ExpenseService.NewExpense(e.amount(),
 						e.currency(), e.merchant(), e.date(), e.paymentMode(), e.confidence()),
@@ -174,14 +207,25 @@ public class ConversationService implements MessageHandler {
 						saved.category(), saved.date(), saved.paymentMode(), today), savedButtons(saved.id()));
 			}
 			else {
-				PendingExpense draft = new PendingExpense(PendingExpense.newToken(), user.getId(),
-						context.messageId(), e.amount(), e.currency(), e.merchant(), e.date(), e.paymentMode(),
-						category.category().getId(), e.confidence());
-				drafts.save(draft);
-				channel.send(chat, quote + Replies.confirm(e.amount(), e.currency(), e.merchant(),
-						category.category().getName(), e.date(), e.paymentMode(), today), draftButtons(draft.token()));
+				askToSave(context, user, e, category, quote);
 			}
 		}
+	}
+
+	private CategorizerAgent.Result categorize(Context context, User user, ExtractedExpense e) {
+		return categorizer.categorize(user.getId(), context.messageId(), e.merchant(), e.categoryHint());
+	}
+
+	/** Keeps the expense as a draft and asks the user to confirm it. */
+	private void askToSave(Context context, User user, ExtractedExpense e, CategorizerAgent.Result category,
+			String intro) {
+		PendingExpense draft = new PendingExpense(PendingExpense.newToken(), user.getId(), context.messageId(),
+				e.amount(), e.currency(), e.merchant(), e.date(), e.paymentMode(), category.category().getId(),
+				e.confidence());
+		drafts.save(draft);
+		channel.send(context.message().senderId(), intro + Replies.confirm(e.amount(), e.currency(), e.merchant(),
+				category.category().getName(), e.date(), e.paymentMode(), LocalDate.now(zoneOf(user))),
+				draftButtons(draft.token()));
 	}
 
 	private static boolean isVoice(Context context) {
