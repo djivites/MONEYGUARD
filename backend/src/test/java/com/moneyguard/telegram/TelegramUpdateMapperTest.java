@@ -48,8 +48,22 @@ class TelegramUpdateMapperTest {
 	}
 
 	@Test
+	void anImageSentAsAFileIsAPhotoButOtherFilesAreNot() {
+		IncomingMessage image = map(new Update(9, file("image/png"), null));
+		assertThat(image.type()).isEqualTo(MessageType.IMAGE);
+		assertThat(image.mediaId()).isEqualTo("doc");
+		assertThat(image.text()).isEqualTo("my share 200");
+		assertThat(map(new Update(9, file("application/zip"), null)).type()).isEqualTo(MessageType.UNSUPPORTED);
+	}
+
+	private static Message file(String mimeType) {
+		return new Message(1, PRIVATE, ASHA, 1765900000, null, "my share 200", null, null, null,
+				new TelegramApi.Document("doc", mimeType));
+	}
+
+	@Test
 	void buttonTap() {
-		Message botMessage = new Message(55, PRIVATE, null, 0, "Saved", null, null, null, null);
+		Message botMessage = new Message(55, PRIVATE, null, 0, "Saved", null, null, null, null, null);
 		IncomingMessage tap = map(new Update(10, null, new CallbackQuery("cb-1", ASHA, botMessage, "u:abc")));
 
 		assertThat(tap.type()).isEqualTo(MessageType.BUTTON_REPLY);
@@ -72,6 +86,6 @@ class TelegramUpdateMapperTest {
 	}
 
 	private static Message message(String text, Voice voice, List<PhotoSize> photo, Chat chat, User from) {
-		return new Message(1, chat, from, 1765900000, text, null, voice, null, photo);
+		return new Message(1, chat, from, 1765900000, text, null, voice, null, photo, null);
 	}
 }

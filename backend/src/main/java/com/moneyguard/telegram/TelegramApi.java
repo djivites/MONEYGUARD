@@ -32,7 +32,8 @@ public final class TelegramApi {
 			String caption,
 			Voice voice,
 			Voice audio,
-			List<PhotoSize> photo) {
+			List<PhotoSize> photo,
+			Document document) {
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
@@ -64,6 +65,13 @@ public final class TelegramApi {
 			@JsonProperty("file_id") String fileId,
 			int width,
 			int height) {
+	}
+
+	/** Anything sent "as a file", such as an uncompressed screenshot. */
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record Document(
+			@JsonProperty("file_id") String fileId,
+			@JsonProperty("mime_type") String mimeType) {
 	}
 
 	@JsonIgnoreProperties(ignoreUnknown = true)
