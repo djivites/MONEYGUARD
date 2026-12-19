@@ -44,6 +44,7 @@ public class ExtractionAgent {
 			- amount: a number in rupees. Convert words ("do sau" = 200, "1.5k" = 1500). Null if no amount.
 			- currency: "INR" unless another currency is stated.
 			- merchant: the shop, app or service ("Swiggy", "Uber"); otherwise a short item ("lunch", "tea").
+			  Always in English letters, also when the message is in Hindi script ("दवाई" -> "dawai").
 			- date: ISO yyyy-MM-dd. Resolve "today", "yesterday", "kal" (yesterday when in the past).
 			  Use today if not stated. Never a future date.
 			- paymentMode: one of UPI, CASH, CARD, NETBANKING, WALLET, OTHER, or null if not stated.

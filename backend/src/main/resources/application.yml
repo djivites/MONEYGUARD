@@ -84,6 +84,9 @@ moneyguard:
     # polling (local development) | webhook (deployed server)
     mode: ${MONEYGUARD_TELEGRAM_MODE:polling}
     api-base-url: https://api.telegram.org
+  speech:
+    # Voice notes to text (dashboard.sarvam.ai). Without a key, voice notes do not work.
+    sarvam-api-key: ${SARVAM_API_KEY:}
   auth:
     # Signs dashboard logins (64 random hex chars). Changing it logs everyone out.
     jwt-secret: ${MONEYGUARD_JWT_SECRET:}

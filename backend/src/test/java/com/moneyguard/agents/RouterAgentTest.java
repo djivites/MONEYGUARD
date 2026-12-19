@@ -34,6 +34,11 @@ class RouterAgentTest {
 			"that was 300 not 250                 | CORRECTION",
 			"make it 300 instead of 250           | CORRECTION",
 			"300 nahi 250 tha                     | CORRECTION",
+			"300 नहीं 250 था                       | CORRECTION",
+			"नहीं, वो 300 था                       | CORRECTION",
+			"इस महीने कितना खर्च हुआ                | QUESTION",
+			"क्या मैंने खाने पर खर्च किया             | QUESTION",
+			"कल 250 का lunch किया Swiggy से        | EXPENSE",
 			"lunch 200 not dinner                 | EXPENSE",
 			"hi                                   | GREETING",
 			"Thanks!                              | GREETING"

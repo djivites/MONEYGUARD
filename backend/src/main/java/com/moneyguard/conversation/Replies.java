@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
+import com.moneyguard.speech.SpeechToText;
 import com.moneyguard.transactions.PaymentMode;
 
 /** The bot's wording, kept in one place so replies stay short and consistent (PRD NFR usability). */
@@ -21,11 +22,12 @@ final class Replies {
 				+ "Tell me what you spend, like \"spent 250 on lunch\" or \"auto 80, tea 20\", and I'll log it.\n\n"
 				+ "🔒 Privacy: I keep only your expenses and an encrypted copy of this chat's id. "
 				+ "An AI service reads your messages with personal details (phone, account, card numbers) hidden. "
+				+ "Voice notes are turned into text by a speech service and I don't keep the recording. "
 				+ "Send \"delete my data\" anytime to erase everything. By continuing you agree to this.";
 	}
 
 	static final String HELP = """
-			Send what you spent, in any words:
+			Type or say what you spent, in any words:
 			• spent 250 on lunch
 			• auto 80, tea 20
 			• kal 500 ka petrol upi
@@ -50,8 +52,19 @@ final class Replies {
 	static final String NOT_UNDERSTOOD =
 			"I didn't catch an expense there. Try something like \"spent 250 on lunch\". Send \"help\" for more.";
 
-	static final String MEDIA_NOT_YET =
-			"Voice notes and receipt photos are coming soon. For now, please type it, like \"spent 250 on lunch\".";
+	static final String PHOTOS_NOT_YET =
+			"Receipt photos are coming soon. For now, please type it or say it, like \"spent 250 on lunch\".";
+
+	static final String VOICE_TOO_LONG =
+			"🎤 That voice note is too long. Please keep it under " + SpeechToText.MAX_SECONDS + " seconds.";
+
+	static final String VOICE_NOT_HEARD =
+			"🎤 I couldn't make out any words. Please try again closer to the mic, or type it.";
+
+	/** Shown above the answer to a voice note, so the user can see if something was misheard. */
+	static String heard(String text) {
+		return "🎤 “" + (text.length() <= 300 ? text : text.substring(0, 300) + "…") + "”\n";
+	}
 
 	static final String NOTHING_TO_UNDO = "There's nothing to undo yet.";
 

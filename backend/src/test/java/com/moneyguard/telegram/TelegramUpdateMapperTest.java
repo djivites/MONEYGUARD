@@ -39,6 +39,7 @@ class TelegramUpdateMapperTest {
 				message(null, new Voice("voice-file", 4, "audio/ogg"), null, PRIVATE, ASHA), null));
 		assertThat(voice.type()).isEqualTo(MessageType.VOICE);
 		assertThat(voice.mediaId()).isEqualTo("voice-file");
+		assertThat(voice.mediaSeconds()).isEqualTo(4);
 
 		List<PhotoSize> sizes = List.of(new PhotoSize("small", 90, 90), new PhotoSize("big", 1280, 960));
 		IncomingMessage photo = map(new Update(9, message(null, null, sizes, PRIVATE, ASHA), null));
