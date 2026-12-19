@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import com.moneyguard.conversation.PendingExpense;
+import com.moneyguard.conversation.PendingExpenseStore;
 import com.moneyguard.conversation.RedisPendingExpenseStore;
 
 /** Needs the local Redis from backend/.env. */
@@ -33,5 +34,17 @@ class RedisPendingExpenseStoreLiveTest {
 
 		store.delete(token);
 		assertThat(store.find(token)).isEmpty();
+	}
+
+	@Test
+	void remembersTheAwaitedAmountForAWhile() {
+		UUID user = UUID.randomUUID();
+		var awaited = new PendingExpenseStore.AwaitedAmount("abc", "77");
+		store.awaitAmount(user, awaited);
+		assertThat(store.awaitedAmount(user)).contains(awaited);
+		assertThat(redis.getExpire("mg:awaiting-amount:" + user)).isBetween(1L, 600L);
+
+		store.stopAwaitingAmount(user);
+		assertThat(store.awaitedAmount(user)).isEmpty();
 	}
 }

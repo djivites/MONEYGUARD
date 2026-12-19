@@ -1,6 +1,7 @@
 package com.moneyguard.conversation;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -14,6 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class RedisPendingExpenseStore implements PendingExpenseStore {
 
 	private static final String PREFIX = "mg:pending:";
+	private static final String AMOUNT_PREFIX = "mg:awaiting-amount:";
 
 	private final StringRedisTemplate redis;
 	private final FieldEncryptor encryptor;
@@ -40,5 +42,21 @@ public class RedisPendingExpenseStore implements PendingExpenseStore {
 	@Override
 	public void delete(String token) {
 		redis.delete(PREFIX + token);
+	}
+
+	@Override
+	public void awaitAmount(UUID userId, AwaitedAmount awaited) {
+		redis.opsForValue().set(AMOUNT_PREFIX + userId, json.writeValueAsString(awaited), AMOUNT_TTL);
+	}
+
+	@Override
+	public Optional<AwaitedAmount> awaitedAmount(UUID userId) {
+		return Optional.ofNullable(redis.opsForValue().get(AMOUNT_PREFIX + userId))
+			.map(stored -> json.readValue(stored, AwaitedAmount.class));
+	}
+
+	@Override
+	public void stopAwaitingAmount(UUID userId) {
+		redis.delete(AMOUNT_PREFIX + userId);
 	}
 }
