@@ -18,8 +18,10 @@ import com.moneyguard.auth.AuthProperties;
 import com.moneyguard.auth.LoginCodeService;
 import com.moneyguard.messaging.IncomingMessage;
 import com.moneyguard.messaging.MessageHandler;
+import com.moneyguard.messaging.MessageType;
 import com.moneyguard.messaging.MessagingChannel;
 import com.moneyguard.messaging.ReplyButton;
+import com.moneyguard.speech.SpeechToText;
 import com.moneyguard.transactions.ExpenseService;
 import com.moneyguard.transactions.ExpenseView;
 import com.moneyguard.users.User;
@@ -48,11 +50,12 @@ public class ConversationService implements MessageHandler {
 	private final ButtonActions buttons;
 	private final LoginCodeService loginCodes;
 	private final AuthProperties auth;
+	private final VoiceNotes voice;
 
-	public ConversationService(UserRepository users, MessagingChannel channel, RouterAgent router,
+	ConversationService(UserRepository users, MessagingChannel channel, RouterAgent router,
 			ExtractionAgent extraction, CategorizerAgent categorizer, ExpenseService expenses,
 			PendingExpenseStore drafts, ButtonActions buttons,
-			LoginCodeService loginCodes, AuthProperties auth) {
+			LoginCodeService loginCodes, AuthProperties auth, VoiceNotes voice) {
 		this.users = users;
 		this.channel = channel;
 		this.router = router;
@@ -63,6 +66,7 @@ public class ConversationService implements MessageHandler {
 		this.buttons = buttons;
 		this.loginCodes = loginCodes;
 		this.auth = auth;
+		this.voice = voice;
 	}
 
 	@Override
@@ -80,21 +84,35 @@ public class ConversationService implements MessageHandler {
 		switch (message.type()) {
 			case TEXT -> handleText(context, user);
 			case BUTTON_REPLY -> buttons.handle(context, user);
-			case VOICE, IMAGE -> channel.send(chat, Replies.MEDIA_NOT_YET);
+			case VOICE -> handleVoice(context, user);
+			case IMAGE -> channel.send(chat, Replies.PHOTOS_NOT_YET);
 			case UNSUPPORTED -> channel.send(chat, Replies.HELP);
 		}
 	}
 
+	private void handleVoice(Context context, User user) {
+		IncomingMessage message = context.message();
+		if (message.mediaSeconds() != null && message.mediaSeconds() > SpeechToText.MAX_SECONDS) {
+			channel.send(message.senderId(), Replies.VOICE_TOO_LONG);
+			return;
+		}
+		voice.listen(user.getId(), context.messageId(), message.mediaId()).ifPresentOrElse(
+				said -> handleText(new Context(context.messageId(), context.userId(), message.withText(said)), user),
+				() -> channel.send(message.senderId(), Replies.VOICE_NOT_HEARD));
+	}
+
+	/** Also answers voice notes, whose text is what was heard; every answer then starts by quoting it. */
 	private void handleText(Context context, User user) {
 		String chat = context.message().senderId();
+		String heard = isVoice(context) ? Replies.heard(context.message().text()) : "";
 		Route route = router.route(user.getId(), context.messageId(), context.message().text());
 		switch (route.intent()) {
-			case EXPENSE -> logExpenses(context, user);
-			case QUESTION -> channel.send(chat, Replies.QUESTIONS_NOT_YET);
-			case CORRECTION -> channel.send(chat, Replies.HOW_TO_CORRECT);
+			case EXPENSE -> logExpenses(context, user, heard);
+			case QUESTION -> channel.send(chat, heard + Replies.QUESTIONS_NOT_YET);
+			case CORRECTION -> channel.send(chat, heard + Replies.HOW_TO_CORRECT);
 			case COMMAND -> runCommand(chat, user, route.command());
-			case GREETING -> channel.send(chat, Replies.HELP);
-			case OTHER -> channel.send(chat, Replies.NOT_UNDERSTOOD);
+			case GREETING -> channel.send(chat, heard + Replies.HELP);
+			case OTHER -> channel.send(chat, heard + Replies.NOT_UNDERSTOOD);
 		}
 	}
 
@@ -115,7 +133,7 @@ public class ConversationService implements MessageHandler {
 		}
 	}
 
-	private void logExpenses(Context context, User user) {
+	private void logExpenses(Context context, User user, String heard) {
 		String chat = context.message().senderId();
 		ZoneId zone = zoneOf(user);
 		LocalDate today = LocalDate.now(zone);
@@ -123,17 +141,20 @@ public class ConversationService implements MessageHandler {
 		List<ExtractedExpense> found = extraction.extract(user.getId(), context.messageId(),
 				context.message().text(), zone);
 		if (found.isEmpty()) {
-			channel.send(chat, Replies.NOT_UNDERSTOOD);
+			channel.send(chat, heard + Replies.NOT_UNDERSTOOD);
 			return;
 		}
+		// A misheard amount ("fifteen" for "fifty") still reads like a sure one, so voice always asks.
+		boolean maySaveAtOnce = !isVoice(context);
 		for (ExtractedExpense e : found) {
+			String quote = e == found.getFirst() ? heard : "";
 			if (e.amount() == null) {
-				channel.send(chat, Replies.noAmount(e.merchant()));
+				channel.send(chat, quote + Replies.noAmount(e.merchant()));
 				continue;
 			}
 			CategorizerAgent.Result category = categorizer.categorize(user.getId(), context.messageId(),
 					e.merchant(), e.categoryHint());
-			if (e.confidence() >= CONFIDENT) {
+			if (maySaveAtOnce && e.confidence() >= CONFIDENT) {
 				ExpenseView saved = expenses.record(user.getId(), new ExpenseService.NewExpense(e.amount(),
 						e.currency(), e.merchant(), e.date(), e.paymentMode(), e.confidence()),
 						category.category(), context.messageId());
@@ -145,10 +166,14 @@ public class ConversationService implements MessageHandler {
 						context.messageId(), e.amount(), e.currency(), e.merchant(), e.date(), e.paymentMode(),
 						category.category().getId(), e.confidence());
 				drafts.save(draft);
-				channel.send(chat, Replies.confirm(e.amount(), e.currency(), e.merchant(),
+				channel.send(chat, quote + Replies.confirm(e.amount(), e.currency(), e.merchant(),
 						category.category().getName(), e.date(), e.paymentMode(), today), draftButtons(draft.token()));
 			}
 		}
+	}
+
+	private static boolean isVoice(Context context) {
+		return context.message().type() == MessageType.VOICE;
 	}
 
 	static List<List<ReplyButton>> savedButtons(UUID transactionId) {

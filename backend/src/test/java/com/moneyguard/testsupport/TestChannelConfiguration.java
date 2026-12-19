@@ -26,6 +26,12 @@ public class TestChannelConfiguration {
 		return new InMemoryAuthStores();
 	}
 
+	@Bean
+	@Primary
+	FakeSpeech fakeSpeech() {
+		return new FakeSpeech();
+	}
+
 	/** Integration tests never call the real LLM: this replaces it everywhere. */
 	@Bean
 	@Primary
