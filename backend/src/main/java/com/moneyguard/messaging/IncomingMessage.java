@@ -11,6 +11,7 @@ import java.time.Instant;
  * @param languageCode      sender's app language such as "en" or "hi", may be null
  * @param text              message text or photo caption, may be null
  * @param mediaId           provider file id for voice notes and photos, may be null
+ * @param mediaSeconds      length of a voice note, null for everything else
  * @param button            set when the user tapped one of our buttons
  */
 public record IncomingMessage(
@@ -22,8 +23,15 @@ public record IncomingMessage(
 		MessageType type,
 		String text,
 		String mediaId,
+		Integer mediaSeconds,
 		ButtonPress button,
 		Instant receivedAt) {
+
+	/** The same message with its voice note replaced by what was said. */
+	public IncomingMessage withText(String spoken) {
+		return new IncomingMessage(channel, externalMessageId, senderId, senderName, languageCode, type, spoken, mediaId,
+				mediaSeconds, button, receivedAt);
+	}
 
 	/**
 	 * @param data          the button's id (callback data), e.g. "u:&lt;transaction id&gt;"

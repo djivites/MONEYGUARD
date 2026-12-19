@@ -40,12 +40,15 @@ public final class TelegramUpdateMapper {
 		MessageType type;
 		String text = m.text();
 		String mediaId = null;
+		Integer mediaSeconds = null;
 		if (m.text() != null) {
 			type = MessageType.TEXT;
 		}
 		else if (m.voice() != null || m.audio() != null) {
 			type = MessageType.VOICE;
-			mediaId = (m.voice() != null ? m.voice() : m.audio()).fileId();
+			TelegramApi.Voice voice = m.voice() != null ? m.voice() : m.audio();
+			mediaId = voice.fileId();
+			mediaSeconds = voice.duration();
 		}
 		else if (m.photo() != null && !m.photo().isEmpty()) {
 			type = MessageType.IMAGE;
@@ -56,7 +59,7 @@ public final class TelegramUpdateMapper {
 			type = MessageType.UNSUPPORTED;
 		}
 		return Optional.of(new IncomingMessage(ChannelType.TELEGRAM, externalId, String.valueOf(m.chat().id()),
-				m.from().firstName(), m.from().languageCode(), type, text, mediaId, null,
+				m.from().firstName(), m.from().languageCode(), type, text, mediaId, mediaSeconds, null,
 				Instant.ofEpochSecond(m.date())));
 	}
 
@@ -67,7 +70,7 @@ public final class TelegramUpdateMapper {
 		}
 		var press = new IncomingMessage.ButtonPress(cb.data(), cb.id(), String.valueOf(source.messageId()));
 		return Optional.of(new IncomingMessage(ChannelType.TELEGRAM, externalId, String.valueOf(source.chat().id()),
-				cb.from().firstName(), cb.from().languageCode(), MessageType.BUTTON_REPLY, null, null, press,
+				cb.from().firstName(), cb.from().languageCode(), MessageType.BUTTON_REPLY, null, null, null, press,
 				Instant.now()));
 	}
 
