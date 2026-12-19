@@ -36,7 +36,10 @@ public class RouterAgent {
 			"^(how|what|when|where|which|show|list|kitna|kitne|kya|kab|total)\\b.*");
 	/** "that was 300 not 250", "make it 300 instead of 250", "300 nahi 250". */
 	private static final Pattern REPLACES_AMOUNT = Pattern.compile(
-			".*\\d.*\\b(not|nahi|instead of)\\s+(rs\\.?\\s*|₹\\s*)?\\d.*");
+			".*\\d.*(\\b(not|nahi|instead of)|नहीं|नही)\\s+(rs\\.?\\s*|₹\\s*)?\\d.*");
+	/** Voice notes arrive in Hindi script. Java's \\b does not know Hindi letters, so it is not used here. */
+	private static final Pattern CORRECTION_HINDI = Pattern.compile("^(नहीं|नही|गलत|ग़लत)(?=[\\s,।]|$).*");
+	private static final Pattern QUESTION_HINDI = Pattern.compile(".*(कितना|कितने|कितनी).*|^(क्या|कब|कहाँ|कहां)\\s.*");
 	private static final Pattern HAS_DIGIT = Pattern.compile("\\d");
 
 	static final String SYSTEM_PROMPT = """
@@ -82,10 +85,11 @@ public class RouterAgent {
 		if (GREETING.matcher(t).matches()) {
 			return Route.rule(Intent.GREETING);
 		}
-		if (t.endsWith("?") || QUESTION.matcher(t).matches()) {
+		if (t.endsWith("?") || QUESTION.matcher(t).matches() || QUESTION_HINDI.matcher(t).matches()) {
 			return Route.rule(Intent.QUESTION);
 		}
-		if (CORRECTION.matcher(t).matches() || REPLACES_AMOUNT.matcher(t).matches()) {
+		if (CORRECTION.matcher(t).matches() || CORRECTION_HINDI.matcher(t).matches()
+				|| REPLACES_AMOUNT.matcher(t).matches()) {
 			return Route.rule(Intent.CORRECTION);
 		}
 		if (HAS_DIGIT.matcher(t).find()) {
