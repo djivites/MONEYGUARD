@@ -104,10 +104,37 @@ and is tagged (`v0.1`, `v0.2`, ...).
   `backend/src/test/resources/eval/voice/` to Sarvam and takes six of them all the way to an
   expense. On 2026-12-19 those six took 1.5 to 5.3 seconds, without Telegram's own sending time.
 
+## Phase 4 deliverables
+
+- Receipt photos and payment screenshots, sent as a photo or as an image file. Gemini
+  (`gemini-3.5-flash-lite`) reads the shop, final total, date, payment mode and category in one
+  request; Groq is not used, so photos do not count towards its daily limit.
+- The model copies the total and never calculates. It also returns the total as printed; if the
+  two differ, the bot says the photo is hard to read. Every photo is confirmed before saving.
+- Money received, failed payments, payment lists and other pictures are explained, not logged.
+  A bill whose total cannot be read is never guessed.
+- A caption can set the category or the user's own share ("my share 200"). A caption under a
+  picture that is no bill ("lunch 250") is treated as a typed message.
+- How the model was chosen (2026-12-19): 20 fictional, computer-made photos (printed, handwritten
+  and Hindi bills, payment screens), most of them tilted, shaded and blurred. The prompt was
+  written for this set, and real photos may score lower.
+
+  | Model | Fully right | Typical time | Free photos |
+  |-------|-------------|--------------|-------------|
+  | `gemini-3.5-flash-lite` | 20/20 | 1.6 s | 15 a minute (daily limit not reached in our tests) |
+  | `gemini-3.1-flash-lite` | 20/20 | 1.5 s | not measured |
+  | `gemini-3.5-flash` | 6/6, then out of quota | 19 s | 20 a day |
+
+- Accuracy check: `ReceiptAccuracyLiveTest` with the photos in
+  `backend/src/test/resources/eval/receipts/`. On 2026-12-19, 16 of 16 bills needed no edit and
+  none of the 4 other photos was taken for an expense.
+- For Phase 6: check Google's terms for the free Gemini plan before inviting users. Photos cannot
+  be masked, and free-plan content may be used to improve Google's products.
+
 ## Rules that hold in every phase
 
 - The schema lives in the JPA entities; no hand-written DDL or seed SQL.
 
 - The LLM never calculates totals and never writes SQL; totals come from SQL queries.
-- PII is masked before any LLM call; every agent decision is written to `audit_log`.
+- PII in text is masked before any LLM call (photos and recordings cannot be); every agent decision is written to `audit_log`.
 - Low-confidence results are confirmed with the user, never silently saved.

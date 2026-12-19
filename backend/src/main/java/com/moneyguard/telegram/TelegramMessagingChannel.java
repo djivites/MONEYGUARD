@@ -74,6 +74,12 @@ public class TelegramMessagingChannel implements MessagingChannel {
 		if (lower.endsWith(".png")) {
 			return "image/png";
 		}
+		if (lower.endsWith(".webp")) {
+			return "image/webp";
+		}
+		if (lower.endsWith(".heic")) {
+			return "image/heic";
+		}
 		return "application/octet-stream";
 	}
 }

@@ -34,6 +34,11 @@ public final class Messages {
 				MessageType.VOICE, null, "voice-file", seconds, null, Instant.now());
 	}
 
+	public static IncomingMessage photo(String chatId, String caption) {
+		return new IncomingMessage(ChannelType.TELEGRAM, UUID.randomUUID().toString(), chatId, "Asha", "en",
+				MessageType.IMAGE, caption, "photo-file", null, null, Instant.now());
+	}
+
 	/** A chat id no other test uses. */
 	public static String newChatId() {
 		return String.valueOf(1_000_000_000L + (long) (Math.random() * 1_000_000_000L));

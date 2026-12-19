@@ -55,6 +55,12 @@ public final class TelegramUpdateMapper {
 			mediaId = largest(m.photo()).fileId();
 			text = m.caption();
 		}
+		else if (m.document() != null && m.document().mimeType() != null
+				&& m.document().mimeType().startsWith("image/")) {
+			type = MessageType.IMAGE;
+			mediaId = m.document().fileId();
+			text = m.caption();
+		}
 		else {
 			type = MessageType.UNSUPPORTED;
 		}

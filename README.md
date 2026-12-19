@@ -122,4 +122,6 @@ All backend settings come from environment variables or `backend/.env`. See
 - Voice notes are sent to a speech service (Sarvam) to become text. Personal details spoken in one
   cannot be hidden from that service; they are masked before the text reaches the AI provider.
   MoneyGuard holds the recording in memory only and never stores it.
+- Receipt photos are sent to Google's Gemini as they are, because details inside a picture cannot be
+  masked. Cover anything private first. MoneyGuard does not store the photo.
 - Insights are informational only, not investment advice.
