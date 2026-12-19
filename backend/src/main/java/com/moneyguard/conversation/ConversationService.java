@@ -51,11 +51,13 @@ public class ConversationService implements MessageHandler {
 	private final LoginCodeService loginCodes;
 	private final AuthProperties auth;
 	private final VoiceNotes voice;
+	private final AmountCorrection amounts;
 
 	ConversationService(UserRepository users, MessagingChannel channel, RouterAgent router,
 			ExtractionAgent extraction, CategorizerAgent categorizer, ExpenseService expenses,
 			PendingExpenseStore drafts, ButtonActions buttons,
-			LoginCodeService loginCodes, AuthProperties auth, VoiceNotes voice) {
+			LoginCodeService loginCodes, AuthProperties auth, VoiceNotes voice,
+			AmountCorrection amounts) {
 		this.users = users;
 		this.channel = channel;
 		this.router = router;
@@ -67,6 +69,7 @@ public class ConversationService implements MessageHandler {
 		this.loginCodes = loginCodes;
 		this.auth = auth;
 		this.voice = voice;
+		this.amounts = amounts;
 	}
 
 	@Override
@@ -105,6 +108,9 @@ public class ConversationService implements MessageHandler {
 	private void handleText(Context context, User user) {
 		String chat = context.message().senderId();
 		String heard = isVoice(context) ? Replies.heard(context.message().text()) : "";
+		if (amounts.answer(chat, user, context.message().text(), heard)) {
+			return;
+		}
 		Route route = router.route(user.getId(), context.messageId(), context.message().text());
 		switch (route.intent()) {
 			case EXPENSE -> logExpenses(context, user, heard);
@@ -142,6 +148,12 @@ public class ConversationService implements MessageHandler {
 				context.message().text(), zone);
 		if (found.isEmpty()) {
 			channel.send(chat, heard + Replies.NOT_UNDERSTOOD);
+			return;
+		}
+		// "fifty rupees" as the answer to "✏️ Amount": the model read the words, but it names no shop.
+		ExtractedExpense first = found.getFirst();
+		if (found.size() == 1 && first.merchant() == null && first.amount() != null
+				&& amounts.apply(chat, user, first.amount(), heard)) {
 			return;
 		}
 		// A misheard amount ("fifteen" for "fifty") still reads like a sure one, so voice always asks.
@@ -187,8 +199,9 @@ public class ConversationService implements MessageHandler {
 		String target = ButtonIds.draft(token);
 		return List.of(
 				List.of(new ReplyButton(ButtonIds.of(ButtonIds.SAVE, target), "✅ Save"),
-						new ReplyButton(ButtonIds.of(ButtonIds.CHOOSE_CATEGORY, target), "✏️ Category")),
-				List.of(new ReplyButton(ButtonIds.of(ButtonIds.CANCEL, target), "❌ Cancel")));
+						new ReplyButton(ButtonIds.of(ButtonIds.CANCEL, target), "❌ Cancel")),
+				List.of(new ReplyButton(ButtonIds.of(ButtonIds.CHANGE_AMOUNT, target), "✏️ Amount"),
+						new ReplyButton(ButtonIds.of(ButtonIds.CHOOSE_CATEGORY, target), "✏️ Category")));
 	}
 
 	static ZoneId zoneOf(User user) {

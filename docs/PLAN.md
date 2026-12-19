@@ -51,7 +51,7 @@ and is tagged (`v0.1`, `v0.2`, ...).
   - Categorizer: the user's own correction, then merchant rules, then the model's hint, then Other.
 - Personal details (phone, email, card, account, UPI ids) are masked before every LLM call.
 - Confidence of at least 0.8 is saved at once with Undo / Category buttons; anything less is kept
-  as an encrypted draft in Redis (24 h) and confirmed with Save / Category / Cancel.
+  as an encrypted draft in Redis (24 h) and confirmed with Save / Cancel / Amount / Category.
 - A changed category is learned for that merchant and that user.
 - Commands: `help`, `undo`, `delete my data` (with confirmation; cascades to every table). It
   moved here from Phase 5 because the welcome message promises it from the first chat.
@@ -83,7 +83,8 @@ and is tagged (`v0.1`, `v0.2`, ...).
   router, extraction and categorizer as typed messages. The recording is kept in memory only;
   the audit log gets its language and length, not the words.
 - Every answer quotes what was heard, and a spoken expense is **always** confirmed with
-  Save / Category / Cancel: a misheard amount looks just as certain as a right one.
+  Save / Cancel: a misheard amount looks just as certain as a right one. To fix only the amount,
+  tap Amount and send or say the right one within 10 minutes; the bot then asks again.
 - Notes over 30 seconds (Sarvam's limit per request) and notes without words get a friendly
   reply. If Sarvam is down, the normal 3 attempts apply.
 - The router understands Hindi script, and merchants are always named in English letters so that

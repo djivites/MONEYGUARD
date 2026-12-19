@@ -35,6 +35,11 @@ public record PendingExpense(
 		return token.toString();
 	}
 
+	public PendingExpense withAmount(BigDecimal newAmount) {
+		return new PendingExpense(token, userId, messageId, newAmount, currency, merchant, date, paymentMode,
+				categoryId, confidence);
+	}
+
 	public PendingExpense withCategory(Long newCategoryId) {
 		return new PendingExpense(token, userId, messageId, amount, currency, merchant, date, paymentMode,
 				newCategoryId, confidence);

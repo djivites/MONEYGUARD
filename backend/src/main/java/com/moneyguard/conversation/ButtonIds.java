@@ -10,6 +10,7 @@ final class ButtonIds {
 	static final String UNDO = "u";
 	static final String SAVE = "s";
 	static final String CANCEL = "x";
+	static final String CHANGE_AMOUNT = "a";
 	static final String CHOOSE_CATEGORY = "c";
 	static final String PICK_PARENT = "p";
 	static final String SET_CATEGORY = "t";

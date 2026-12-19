@@ -21,8 +21,8 @@ import com.moneyguard.users.AccountDeletionService;
 import com.moneyguard.users.User;
 
 /**
- * Handles taps on reply buttons: undo, save or cancel a draft, and the two-step category picker
- * (FR-6, FR-7). The tapped message is edited in place, so the chat stays tidy. Every action is
+ * Handles taps on reply buttons: undo, save or cancel a draft, change its amount, and the two-step
+ * category picker (FR-6, FR-7). The tapped message is edited in place, so the chat stays tidy. Every action is
  * checked against the tapping user.
  */
 @Component
@@ -36,15 +36,18 @@ class ButtonActions {
 	private final CategoryRepository categories;
 	private final CategorizerAgent categorizer;
 	private final AccountDeletionService deletion;
+	private final AmountCorrection amounts;
 
 	ButtonActions(MessagingChannel channel, ExpenseService expenses, PendingExpenseStore drafts,
-			CategoryRepository categories, CategorizerAgent categorizer, AccountDeletionService deletion) {
+			CategoryRepository categories, CategorizerAgent categorizer, AccountDeletionService deletion,
+			AmountCorrection amounts) {
 		this.channel = channel;
 		this.expenses = expenses;
 		this.drafts = drafts;
 		this.categories = categories;
 		this.categorizer = categorizer;
 		this.deletion = deletion;
+		this.amounts = amounts;
 	}
 
 	void handle(Context context, User user) {
@@ -106,6 +109,10 @@ class ButtonActions {
 			case ButtonIds.CANCEL -> {
 				drafts.delete(draft.orElseThrow().token());
 				channel.edit(chat, ref, "❌ Not saved.", List.of());
+				return null;
+			}
+			case ButtonIds.CHANGE_AMOUNT -> {
+				amounts.ask(chat, ref, draft.orElseThrow(), today);
 				return null;
 			}
 			case ButtonIds.CHOOSE_CATEGORY -> {
