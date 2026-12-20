@@ -25,7 +25,7 @@ export default defineConfig({
       },
       workbox: {
         // The 3D library is only for the landing page; do not store it on every phone.
-        globIgnores: ['**/three*', '**/RoomEnvironment*'],
+        globIgnores: ['**/coinScene*'],
         // API data is personal and changes often: never serve it from the cache.
         navigateFallbackDenylist: [/^\/api\//, /^\/actuator\//],
       },
