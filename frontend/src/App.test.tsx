@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
 import type { Expense } from './lib/api.ts'
 import { SessionProvider } from './lib/session.tsx'
@@ -71,6 +71,9 @@ function open(path: string) {
     </MemoryRouter>,
   )
 }
+
+// Loads the chart library up front, so a slow computer does not make the first test time out.
+beforeAll(() => import('./dashboard/Dashboard.tsx').then(() => undefined), 60_000)
 
 beforeEach(() => {
   loggedIn = true
