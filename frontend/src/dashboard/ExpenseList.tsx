@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import CategoryIcon from '../components/CategoryIcon.tsx'
 import { api, type Expense } from '../lib/api.ts'
 import { capitalize, dayLabel, money, monthEnd, monthLabel } from '../lib/format.ts'
 import { useSession } from '../lib/session.tsx'
@@ -40,6 +41,12 @@ export default function ExpenseList({ month, today, category, search, onFilter, 
     onChanged()
   }
 
+  /** "Groceries" belongs to "Food", which is what the icons are for. */
+  function topLevel(id: number | null): string | undefined {
+    const category = categories.data?.find((c) => c.id === id)
+    return category?.parentId ? topLevel(category.parentId) : category?.name
+  }
+
   const pages = data ? Math.ceil(data.total / data.size) : 0
   return (
     <section className="card" aria-labelledby="expenses">
@@ -64,7 +71,14 @@ export default function ExpenseList({ month, today, category, search, onFilter, 
           </button>
         </p>
       )}
-      {!data && loading && <p className="muted">Loading…</p>}
+      {!data && loading && (
+        <div role="status">
+          <span className="visually-hidden">Loading expenses…</span>
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="skeleton row" />
+          ))}
+        </div>
+      )}
       {data && data.total === 0 && (
         <p className="muted">
           {category || search
@@ -100,8 +114,15 @@ export default function ExpenseList({ month, today, category, search, onFilter, 
                 <tr key={e.id}>
                   <td className="cell-date">{dayLabel(e.date)}</td>
                   <td className="cell-what">
-                    {name}
-                    {e.note && <span className="muted note">{e.note}</span>}
+                    <div className="what">
+                      <span className="tile">
+                        <CategoryIcon name={topLevel(e.categoryId)} />
+                      </span>
+                      <span>
+                        {name}
+                        {e.note && <span className="muted note">{e.note}</span>}
+                      </span>
+                    </div>
                   </td>
                   <td className="cell-category">{e.category ?? 'No category'}</td>
                   <td className="cell-mode">{e.paymentMode ? PAYMENT_MODES[e.paymentMode] : ''}</td>

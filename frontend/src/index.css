@@ -68,6 +68,14 @@
   .button.danger:hover:not(:disabled) { background: #b91c1c; }
   .link-button { min-height: 2.75rem; padding: 0 0.25rem; color: var(--accent); white-space: nowrap; text-decoration: underline; text-underline-offset: 0.2em; }
 
+  .tile { display: inline-grid; flex: none; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 10px; background: rgb(45 212 191 / 0.14); color: var(--accent); font-size: 1.25rem; }
+  .skeleton { border-radius: 12px; background: var(--track); animation: breathe 1.6s ease-in-out infinite; }
+  .skeleton.row { height: 2.75rem; margin-top: 0.75rem; }
+  .skeleton.chart { height: 17rem; }
+  .skeleton.total-space { height: 12.5rem; }
+  @keyframes breathe { 50% { opacity: 0.5; } }
+  @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
   /* Header: glass, so the page's light shows through it */
   .app-header {
     position: sticky; top: 0; z-index: 30; border-bottom: 1px solid var(--line);
@@ -77,6 +85,9 @@
   .app-header a, .app-header .link-button { color: #fff; text-decoration: none; font-weight: 500; }
   .app-header a:hover, .app-header .link-button:hover { color: var(--accent); }
   .app-header .brand { display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; font-size: 1.25rem; font-weight: 700; }
+  .header-actions { display: flex; align-items: center; gap: clamp(0.5rem, 2vw, 1.25rem); }
+  .app-header .button { gap: 0.5rem; padding-inline: 1.125rem; color: var(--color-ink); font-weight: 600; }
+  .app-header .button:hover { color: var(--color-ink); }
   .brand img { width: 1.75rem; height: 1.75rem; }
 
   .status { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--muted); }
@@ -88,12 +99,14 @@
   .login { display: grid; place-items: center; min-height: calc(100svh - 4rem); padding: 2rem 1.25rem; background: radial-gradient(ellipse 70% 60% at 50% 40%, #0d3b39, transparent 75%); }
   .login .card { width: min(28rem, 100%); background: rgb(9 9 11 / 0.55); }
   .steps { display: grid; gap: 0.75rem; margin-block: 1.5rem; padding-left: 1.25rem; color: var(--muted); list-style: decimal; }
+  .steps .button { display: flex; gap: 0.5rem; width: fit-content; margin-top: 0.75rem; }
   .steps strong { color: var(--text); }
   .code-input { font-size: 1.5rem; letter-spacing: 0.1em; font-variant-numeric: tabular-nums; }
 
   /* Dashboard */
   .dashboard { padding-block: clamp(1.25rem, 3vw, 2rem) 4rem; background: radial-gradient(ellipse 80% 34rem at 30% 0, #0c3432, transparent); }
   .dashboard > .inner { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 1.25rem; align-items: start; }
+  .side { display: grid; gap: 1.25rem; }
   .dashboard .card > h2 { margin-bottom: 1.25rem; }
   .overview { display: contents; }
   .overview .card { align-self: stretch; }
@@ -109,13 +122,23 @@
   .trend figcaption { margin-bottom: 1rem; font-size: 1.25rem; font-weight: 600; }
 
   .bars { display: grid; gap: 0.25rem; margin: 0 -0.75rem; padding: 0; list-style: none; }
-  .bars li > * { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.375rem 1rem; width: 100%; padding: 0.625rem 0.75rem; border-radius: 14px; text-align: left; }
+  .bars li > * { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.25rem 0.75rem; align-items: center; width: 100%; padding: 0.625rem 0.75rem; border-radius: 14px; text-align: left; }
   .bars button:hover, .bars button[aria-pressed='true'] { background: var(--track); }
   .bars button[aria-pressed='true'] .bar-name { color: var(--gold); font-weight: 600; }
   .bars button[aria-pressed='true'] .bar-track span { background: var(--gold); }
   .bar-value { font-variant-numeric: tabular-nums; }
-  .bar-track { grid-column: 1 / -1; border-radius: 99px; background: var(--track); }
+  .bars .tile, .budgets .tile { grid-row: 1 / 3; }
+  .bar-track { grid-column: 2 / -1; border-radius: 99px; background: var(--track); }
   .bar-track span { display: block; height: 8px; min-width: 8px; border-radius: 99px; background: var(--accent); }
+
+  .budgets { display: grid; gap: 1.25rem; margin: 0; padding: 0; list-style: none; }
+  .budgets li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.25rem 0.75rem; align-items: center; }
+  .budget-left { display: inline-flex; align-items: center; gap: 0.375rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .budget-sum { grid-column: 2 / -1; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+  .budget-near .budget-left { color: var(--gold); }
+  .budget-near .bar-track span { background: var(--gold); }
+  .budget-over .budget-left { color: var(--bad); }
+  .budget-over .bar-track span { background: #f87171; }
 
   .filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 14rem); gap: 0.75rem; margin-bottom: 0.75rem; }
   .expenses { width: 100%; border-collapse: collapse; }
@@ -126,6 +149,8 @@
   .cell-date { white-space: nowrap; }
   .cell-date, .cell-mode, .cell-category { color: var(--muted); }
   .cell-what { font-weight: 500; }
+  .what { display: flex; align-items: center; gap: 0.75rem; }
+  .expenses td { vertical-align: middle; }
   .note { display: block; font-size: 0.875rem; font-weight: 400; }
   .expenses .cell-amount { font-size: 1.0625rem; font-weight: 600; }
   .cell-edit { text-align: right; }
@@ -141,6 +166,7 @@
 
   /* Phones: each expense becomes two lines, what and how much above category, date and payment. */
   @media (max-width: 600px) {
+    .wide-only { display: none; }
     .filters { grid-template-columns: minmax(0, 1fr); }
     .expenses thead { display: none; }
     .expenses, .expenses tbody { display: block; }
