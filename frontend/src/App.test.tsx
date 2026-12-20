@@ -37,6 +37,12 @@ function server(input: string, init?: RequestInit): Response {
   if (url.pathname.startsWith('/api/') && !loggedIn) return json(null, 401)
   if (url.pathname === '/api/me') return json({ name: 'Asha', today: '2026-12-19' })
   if (url.pathname === '/api/categories') return json(CATEGORIES)
+  if (url.pathname === '/api/budgets')
+    return json([
+      { name: 'Food', limit: 200, spent: 270 },
+      { name: 'Transport', limit: 500, spent: 400 },
+      { name: 'Total', limit: 5000, spent: 270 },
+    ])
   if (url.pathname === '/api/summary') {
     const total = expenses.reduce((sum, e) => sum + e.amount, 0)
     return json({
@@ -110,6 +116,25 @@ test('shows the total, the comparison and the expenses', async () => {
   expect(screen.getByText('₹730 less than you had spent by 19 Nov.')).toBeInTheDocument()
   expect(await screen.findByText('Swiggy')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled()
+})
+
+test('shows how each budget stands, only for the running month', async () => {
+  open('/dashboard')
+  const budgets = within(await screen.findByRole('region', { name: 'Budgets this month' }))
+  expect(budgets.getByText('₹70 over')).toBeInTheDocument()
+  expect(budgets.getByText('₹100 left').closest('li')).toHaveClass('budget-near')
+  expect(budgets.getByText('₹4,730 left').closest('li')).toHaveClass('budget-fine')
+  fireEvent.click(screen.getByRole('button', { name: 'Previous month' }))
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Budgets this month' })).not.toBeInTheDocument())
+})
+
+test('the landing page shows each way to log', async () => {
+  loggedIn = false
+  open('/')
+  expect(screen.getByText('kal 250 ka lunch swiggy se upi')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Speak' }))
+  expect(screen.getByText(/Save ₹80 · Auto · Cab and auto/)).toBeInTheDocument()
+  expect(await screen.findByText('MoneyGuard is offline')).toBeInTheDocument()
 })
 
 test('changing month and category asks for the right data', async () => {

@@ -1,8 +1,12 @@
+import { CameraIcon, ChatTextIcon, MicrophoneIcon, TelegramLogoIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import type { Mesh, Object3D, Vector3 } from 'three'
 import BackendStatus from '../components/BackendStatus.tsx'
-import { botLink } from '../lib/bot.ts'
+import CategoryIcon from '../components/CategoryIcon.tsx'
+import Budgets from '../dashboard/Budgets.tsx'
+import CategoryBars from '../dashboard/CategoryBars.tsx'
+import { BOT_NAME, botLink } from '../lib/bot.ts'
 import { money } from '../lib/format.ts'
 import { useSession } from '../lib/session.tsx'
 
@@ -27,21 +31,44 @@ const FACTS = [
   ['No password', 'log in with a code from the bot'],
 ]
 
-const WAYS: { title: string; text: string; chat: [me: ReactNode, bot: ReactNode] }[] = [
+/** The budgets that go with the example month. */
+const SAMPLE_BUDGETS = [
+  { name: 'Total', limit: 40000, spent: SAMPLE_TOTAL },
+  { name: 'Food', limit: 9000, spent: 6420 },
+  { name: 'Shopping', limit: 3500, spent: 3900 },
+]
+
+/** Three ways to log, played in the hero. `node` is the category that lights up around the coin. */
+const WAYS = [
   {
-    title: 'Type it',
-    text: 'English, Hindi or Hinglish. Several expenses in one message are fine.',
-    chat: ['kal 250 ka lunch swiggy se upi', '✅ Saved ₹250 · Swiggy · Food delivery · UPI · yesterday'],
+    label: 'Type',
+    Icon: ChatTextIcon,
+    text: 'English, Hindi or Hinglish, several expenses at once.',
+    sent: 'kal 250 ka lunch swiggy se upi',
+    reply: '✅ Saved ₹250 · Swiggy · Food delivery · UPI · yesterday',
+    asks: false,
+    node: 'Food',
+    amount: 250,
   },
   {
-    title: 'Say it',
-    text: 'Hold the microphone and talk. You see what was heard before it is saved.',
-    chat: ['🎤 Voice note, 0:04', 'Save ₹80 · Auto · Cab and auto?'],
+    label: 'Speak',
+    Icon: MicrophoneIcon,
+    text: 'Send a voice note. Nothing is saved until you tap Save.',
+    sent: 'Voice note, 0:04',
+    reply: '🎤 “auto ke 80 rupaye”\nSave ₹80 · Auto · Cab and auto?',
+    asks: true,
+    node: 'Transport',
+    amount: 80,
   },
   {
-    title: 'Snap it',
-    text: 'Send a bill or a UPI screenshot. It finds the total, the shop and the date.',
-    chat: ['🧾 Photo of a bill', 'Save ₹1,018.25 · Spice Route · Eating out · yesterday?'],
+    label: 'Photo',
+    Icon: CameraIcon,
+    text: 'A bill or a UPI screenshot. It finds the total, shop and date.',
+    sent: 'Photo of a bill',
+    reply: '🧾 From your photo:\nSave ₹1,899 · Myntra · Clothing · CARD?',
+    asks: true,
+    node: 'Shopping',
+    amount: 1899,
   },
 ]
 
@@ -58,12 +85,17 @@ export default function Home() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const labels = useRef<(HTMLButtonElement | null)[]>([])
-  const picture = useScene(hero, canvas, stage, labels, active)
+  const story = useStory()
+  const way = WAYS[story.at]
+  const lit = story.replied ? SAMPLE.findIndex((s) => s.name === way.node) : undefined
+  const picture = useScene(hero, canvas, stage, labels, active ?? lit)
+  const [category, setCategory] = useState('')
   const loggedIn = state.status === 'in'
 
   const actions = (
     <div className="flex flex-wrap gap-3">
       <a className={primary} href={botLink()} target="_blank" rel="noreferrer">
+        <TelegramLogoIcon className="mr-2 text-xl" weight="fill" aria-hidden="true" />
         Open the bot
       </a>
       <Link className={ghost} to={loggedIn ? '/dashboard' : '/login'}>
@@ -86,15 +118,53 @@ export default function Home() {
               See where your money goes.
             </h1>
             <p className="mt-6 mb-8 max-w-[34rem] text-lg text-soft">
-              Tell a Telegram bot what you spent, in your own words. MoneyGuard sorts it, adds it up and warns you
+              Tell the Telegram bot what you spent, the way you would tell a friend. It sorts every rupee and warns you
               before a budget runs out.
             </p>
             {actions}
           </div>
-          <div ref={stage} className="relative h-[min(96vw,27rem)] lg:h-[min(72svh,42rem)]">
-            {picture === 'failed' && (
-              <img src="/favicon.svg" alt="" className="absolute inset-0 m-auto size-2/5 drop-shadow-2xl" />
-            )}
+          <div className="pb-8 lg:pt-4">
+            <div ref={stage} className="relative h-[min(96vw,25rem)] lg:h-[clamp(22rem,54svh,38rem)]">
+              {picture === 'failed' && (
+                <img src="/favicon.svg" alt="" className="absolute inset-0 m-auto size-2/5 drop-shadow-2xl" />
+              )}
+            </div>
+
+            <div className={`${glass} relative mx-auto mt-4 max-w-[34rem] p-4`}>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Ways to log an expense">
+                {WAYS.map(({ label, Icon }, i) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={i === story.at}
+                    onClick={() => story.choose(i)}
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 font-medium transition-colors ${i === story.at ? 'bg-white text-ink' : 'bg-white/5 text-white hover:bg-white/15'}`}
+                  >
+                    <Icon className="text-lg" weight="fill" aria-hidden="true" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-3 text-sm text-soft">{way.text}</p>
+              <div className="mt-3 flex min-h-[11.5rem] flex-col gap-2 sm:min-h-[10rem]">
+                <Bubble mine>
+                  {way.label !== 'Type' && <way.Icon className="mr-1.5 inline text-lg" weight="fill" aria-hidden="true" />}
+                  {way.sent}
+                </Bubble>
+                <div className={`flex flex-col gap-1.5 transition duration-300 ${story.replied ? '' : 'invisible translate-y-1 opacity-0'}`}>
+                  <Bubble>{way.reply}</Bubble>
+                  {way.asks && (
+                    <span className="flex gap-1.5 text-center text-sm text-white" aria-hidden="true">
+                      {['✅ Save', '✏️ Amount', '❌ Cancel'].map((key) => (
+                        <span key={key} className="rounded-lg bg-white/10 px-3 py-1.5">
+                          {key}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -120,8 +190,15 @@ export default function Home() {
               onBlur={() => setActive(undefined)}
               onClick={() => setActive(i)}
             >
-              <span className="absolute top-full left-1/2 -translate-x-1/2 text-sm font-medium whitespace-nowrap text-white [text-shadow:0_1px_6px_#09090b]">
+              <CategoryIcon
+                name={s.name}
+                className={`absolute inset-0 m-auto size-4 lg:size-5 ${i === (active ?? lit) ? 'text-ink' : 'text-white'}`}
+              />
+              <span
+                className={`absolute top-full left-1/2 -translate-x-1/2 -translate-y-1.5 text-sm font-medium whitespace-nowrap [text-shadow:0_1px_6px_#09090b] lg:translate-y-0 ${i === lit ? 'text-[#f2bd4a]' : 'text-white'}`}
+              >
                 {s.name}
+                {i === lit && ` +${money(way.amount)}`}
               </span>
               {i === active && (
                 <span className="absolute bottom-full left-1/2 w-48 translate-x-[calc(-50%+var(--shift,0px))] rounded-2xl border border-white/15 bg-[#101716]/90 p-3 text-left text-sm text-soft shadow-2xl backdrop-blur-md">
@@ -147,15 +224,30 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-[1320px] px-5 py-20 sm:px-8 lg:py-28">
-        <h2 className="text-3xl font-bold tracking-tight text-white sm:text-5xl">No forms. Just send a message.</h2>
-        <div className="mt-10 grid gap-5 lg:grid-cols-3">
-          {WAYS.map((way) => (
-            <article key={way.title} className={`${glass} flex flex-col p-6`}>
-              <h3 className="text-2xl font-semibold text-white">{way.title}</h3>
-              <p className="mt-2 mb-8 text-soft">{way.text}</p>
-              <Chat lines={way.chat} />
-            </article>
-          ))}
+        <h2 className="text-3xl font-bold tracking-tight text-white sm:text-5xl">Every message lands on your dashboard.</h2>
+        <p className="mt-4 max-w-[38rem] text-lg text-soft">
+          No forms and no spreadsheets. This is an example month, shown the way yours will be.
+        </p>
+        <div className="mt-10 grid items-start gap-5 lg:grid-cols-[8fr_7fr]">
+          <article className={`${glass} p-6 sm:p-8`}>
+            <h3 className="mb-5 flex flex-wrap items-baseline justify-between gap-x-4 text-xl font-semibold text-white">
+              Where it went <span className="text-3xl font-bold">{money(SAMPLE_TOTAL)}</span>
+            </h3>
+            <CategoryBars
+              categories={SAMPLE.slice(0, 6).map((s, i) => ({ id: i + 1, name: s.name, total: s.amount, count: 1 }))}
+              total={SAMPLE_TOTAL}
+              selected={category}
+              onSelect={(id) => setCategory(id === category ? '' : id)}
+            />
+          </article>
+          <article className={`${glass} p-6 sm:p-8`}>
+            <h3 className="mb-6 text-xl font-semibold text-white">Budgets this month</h3>
+            <Budgets budgets={SAMPLE_BUDGETS} />
+            <p className="mt-6 border-t border-white/10 pt-5 text-soft">
+              Set them in the chat, like “food budget 9000”. The bot warns you at 80%, and on every expense once you are
+              over.
+            </p>
+          </article>
         </div>
       </section>
 
@@ -169,8 +261,8 @@ export default function Home() {
                 Totals are added up from your own records. The AI only works out what you are asking.
               </li>
               <li>
-                <strong className="block text-white">Budgets that speak up</strong>
-                You get a warning at 80%, and on every expense once you are over.
+                <strong className="block text-white">Fix it in one tap</strong>
+                Change a category once and the bot remembers it for that shop.
               </li>
               <li>
                 <strong className="block text-white">Your week, every Monday</strong>
@@ -178,14 +270,21 @@ export default function Home() {
               </li>
             </ul>
           </div>
-          <Chat
-            lines={[
-              'food budget 5000',
-              '🎯 Food budget set to ₹5,000 a month. Spent so far this month: ₹3,900 (78%).',
-              'how much on food today?',
-              'You spent ₹250 on Food today, in 1 expense.',
-            ]}
-          />
+          <div className="mx-auto w-full max-w-[26rem] overflow-hidden rounded-[2.5rem] border-[6px] border-[#1d2726] bg-[#0b1212] shadow-2xl">
+            <p className="flex items-center gap-3 bg-white/5 px-5 py-4 text-white">
+              <img src="/favicon.svg" alt="" className="size-9" />
+              <span>
+                <strong className="block leading-tight">MoneyGuard</strong>
+                <span className="text-sm text-soft">@{BOT_NAME}</span>
+              </span>
+            </p>
+            <div className="flex flex-col gap-2.5 px-4 pt-6 pb-8">
+              <Bubble mine>food budget 9000</Bubble>
+              <Bubble>🎯 Food budget set to ₹9,000 a month. Spent so far this month: ₹6,420 (71%).</Bubble>
+              <Bubble mine>how much on food today?</Bubble>
+              <Bubble>You spent ₹250 on Food today, in 1 expense.</Bubble>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -211,24 +310,42 @@ export default function Home() {
   )
 }
 
-/** Example chat: the person and the bot take turns. */
-function Chat({ lines }: { lines: ReactNode[] }) {
+/** One chat message: the person's on the right, the bot's on the left. */
+function Bubble({ mine, children }: { mine?: boolean; children: ReactNode }) {
   return (
-    <div className="mt-auto flex flex-col gap-2.5">
-      {lines.map((line, i) => (
-        <p
-          key={i}
-          className={
-            i % 2 === 0
-              ? 'max-w-[88%] self-end rounded-2xl rounded-tr-sm bg-accent px-4 py-2.5 text-ink'
-              : 'max-w-[92%] self-start rounded-2xl rounded-tl-sm bg-white/10 px-4 py-2.5 text-white'
-          }
-        >
-          {line}
-        </p>
-      ))}
-    </div>
+    <p
+      className={
+        mine
+          ? 'max-w-[88%] self-end rounded-2xl rounded-tr-sm bg-accent px-4 py-2.5 text-ink'
+          : 'max-w-[92%] self-start rounded-2xl rounded-tl-sm bg-white/10 px-4 py-2.5 whitespace-pre-line text-white'
+      }
+    >
+      {children}
+    </p>
   )
+}
+
+/**
+ * Plays each way to log once: the message first, then the bot's reply. Choosing one stops the
+ * playing, and with "reduce motion" nothing moves until it is chosen.
+ */
+function useStory() {
+  const [still] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true)
+  const [state, setState] = useState({ at: 0, replied: still, playing: !still })
+  useEffect(() => {
+    if (state.replied && !state.playing) return
+    const timer = setTimeout(
+      () =>
+        setState(({ at, replied, playing }) => {
+          if (!replied) return { at, replied: true, playing }
+          const next = (at + 1) % WAYS.length
+          return { at: next, replied: false, playing: next !== 0 }
+        }),
+      state.replied ? 4500 : 1100,
+    )
+    return () => clearTimeout(timer)
+  }, [state])
+  return { ...state, choose: (at: number) => setState({ at, replied: still, playing: false }) }
 }
 
 type Picture = 'loading' | 'ready' | 'failed'
@@ -325,7 +442,7 @@ function useScene(
       const sparkShape = new THREE.SphereGeometry(0.04, 12, 12)
       const nodes = SAMPLE.map((s) => {
         const at = new THREE.Vector3(...s.at)
-        const radius = 0.16 + 0.24 * Math.sqrt(s.amount / SAMPLE[0].amount)
+        const radius = 0.24 + 0.17 * Math.sqrt(s.amount / SAMPLE[0].amount)
         const shell = new THREE.Mesh(
           new THREE.SphereGeometry(radius, 48, 32),
           new THREE.MeshPhysicalMaterial({
@@ -339,8 +456,8 @@ function useScene(
           }),
         )
         const core = new THREE.Mesh(
-          new THREE.SphereGeometry(radius * 0.5, 32, 24),
-          new THREE.MeshStandardMaterial({ color: '#0b4f4a', emissive: teal, emissiveIntensity: 0.6 }),
+          new THREE.SphereGeometry(radius * 0.68, 32, 24),
+          new THREE.MeshStandardMaterial({ color: '#0f766e', emissive: teal, emissiveIntensity: 0.08 }),
         )
         shell.position.copy(at)
         core.position.copy(at)
@@ -407,6 +524,7 @@ function useScene(
           shell.scale.setScalar(scale)
           core.scale.setScalar(scale)
           core.material.emissive.copy(on ? amber : teal)
+          core.material.emissiveIntensity = on ? 0.9 : 0.08
           curve.getPoint((time * 0.22 + i * 0.37) % 1, pulse.position)
         })
         renderer.render(scene, camera)
