@@ -1,21 +1,30 @@
 import { TelegramLogoIcon } from '@phosphor-icons/react'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { api } from '../lib/api.ts'
 import { BOT_NAME, botLink } from '../lib/bot.ts'
+import { leanToPointer } from '../lib/motion.ts'
 import { useSession } from '../lib/session.tsx'
+import { useCoinScene } from '../scene/useCoinScene.ts'
 
 export default function Login() {
   const { state, refresh } = useSession()
   const [code, setCode] = useState('')
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  const { scene } = useCoinScene(() => ({
+    canvas: canvas.current!,
+    stages: [{ slot: stage.current!, layout: 'helix' }],
+  }))
 
   if (state.status === 'in') return <Navigate to="/dashboard" replace />
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
+    scene?.flip()
     setError(undefined)
     try {
       await api.login(code)
@@ -30,7 +39,9 @@ export default function Login() {
   const problem = error ?? (state.status === 'out' ? state.problem : undefined)
   return (
     <section className="login">
-      <div className="card">
+      <canvas ref={canvas} className="scene" aria-hidden="true" />
+      <div ref={stage} className="login-stage" />
+      <div className="card lit" {...leanToPointer}>
         <h1>Log in</h1>
         <ol className="steps">
           <li>
