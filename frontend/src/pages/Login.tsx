@@ -1,3 +1,4 @@
+import { TelegramLogoIcon } from '@phosphor-icons/react'
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { api } from '../lib/api.ts'
@@ -33,11 +34,11 @@ export default function Login() {
         <h1>Log in</h1>
         <ol className="steps">
           <li>
-            Send <strong>login</strong> to{' '}
-            <a href={botLink('login')} target="_blank" rel="noreferrer">
-              @{BOT_NAME}
-            </a>{' '}
-            on Telegram.
+            Send <strong>login</strong> to <strong>@{BOT_NAME}</strong> on Telegram.
+            <a className="button quiet" href={botLink('login')} target="_blank" rel="noreferrer">
+              <TelegramLogoIcon weight="fill" aria-hidden="true" />
+              Open Telegram
+            </a>
           </li>
           <li>Type the code it sends you. It works for 5 minutes.</li>
         </ol>
