@@ -129,7 +129,7 @@ final class Replies {
 		if (category != null) {
 			line.append(" · ").append(category);
 		}
-		if (mode != null) {
+		if (mode != null && mode != PaymentMode.OTHER) {
 			line.append(" · ").append(mode.name());
 		}
 		if (date != null && !date.equals(today)) {

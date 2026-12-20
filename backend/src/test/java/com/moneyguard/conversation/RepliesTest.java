@@ -25,6 +25,8 @@ class RepliesTest {
 
 	@Test
 	void lineShowsOnlyWhatDiffersFromTheUsualCase() {
+		assertThat(Replies.line(new BigDecimal("80"), "INR", "auto", null, TODAY, PaymentMode.OTHER, TODAY))
+			.isEqualTo("₹80 · Auto");
 		assertThat(Replies.line(new BigDecimal("80"), "INR", "auto", "Cab and auto", TODAY, null, TODAY))
 			.isEqualTo("₹80 · Auto · Cab and auto");
 		assertThat(Replies.line(new BigDecimal("80"), "INR", "auto", null, TODAY.minusDays(1), PaymentMode.CASH, TODAY))
