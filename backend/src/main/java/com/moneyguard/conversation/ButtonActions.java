@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 import com.moneyguard.agents.CategorizerAgent;
+import com.moneyguard.budgets.BudgetService;
 import com.moneyguard.categories.Category;
 import com.moneyguard.categories.CategoryRepository;
 import com.moneyguard.messaging.IncomingMessage.ButtonPress;
@@ -37,10 +38,11 @@ class ButtonActions {
 	private final CategorizerAgent categorizer;
 	private final AccountDeletionService deletion;
 	private final AmountCorrection amounts;
+	private final BudgetService budgets;
 
 	ButtonActions(MessagingChannel channel, ExpenseService expenses, PendingExpenseStore drafts,
 			CategoryRepository categories, CategorizerAgent categorizer, AccountDeletionService deletion,
-			AmountCorrection amounts) {
+			AmountCorrection amounts, BudgetService budgets) {
 		this.channel = channel;
 		this.expenses = expenses;
 		this.drafts = drafts;
@@ -48,6 +50,7 @@ class ButtonActions {
 		this.categorizer = categorizer;
 		this.deletion = deletion;
 		this.amounts = amounts;
+		this.budgets = budgets;
 	}
 
 	void handle(Context context, User user) {
@@ -103,7 +106,7 @@ class ButtonActions {
 						d.currency(), d.merchant(), d.date(), d.paymentMode(), d.confidence()),
 						categories.findById(d.categoryId()).orElse(null), d.messageId());
 				drafts.delete(d.token());
-				channel.edit(chat, ref, savedText(view, today), ConversationService.savedButtons(view.id()));
+				channel.edit(chat, ref, savedText(user, view, today), ConversationService.savedButtons(view.id()));
 				return "Saved";
 			}
 			case ButtonIds.CANCEL -> {
@@ -153,7 +156,7 @@ class ButtonActions {
 		if (saved.isPresent()) {
 			ExpenseView view = expenses.changeCategory(user.getId(), saved.get().id(), category).orElseThrow();
 			categorizer.learn(user.getId(), view.merchant(), category);
-			channel.edit(chat, ref, savedText(view, today), ConversationService.savedButtons(view.id()));
+			channel.edit(chat, ref, savedText(user, view, today), ConversationService.savedButtons(view.id()));
 		}
 		else {
 			PendingExpense updated = draft.orElseThrow().withCategory(category.getId());
@@ -175,8 +178,9 @@ class ButtonActions {
 		}
 	}
 
-	private static String savedText(ExpenseView v, LocalDate today) {
-		return Replies.saved(v.amount(), v.currency(), v.merchant(), v.category(), v.date(), v.paymentMode(), today);
+	private String savedText(User user, ExpenseView v, LocalDate today) {
+		return Replies.saved(v.amount(), v.currency(), v.merchant(), v.category(), v.date(), v.paymentMode(), today)
+				+ budgets.warnings(user.getId(), v, today);
 	}
 
 	private static String summary(Optional<ExpenseView> saved, Optional<PendingExpense> draft, LocalDate today) {

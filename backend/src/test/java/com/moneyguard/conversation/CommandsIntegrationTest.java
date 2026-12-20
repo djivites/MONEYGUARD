@@ -84,13 +84,14 @@ class CommandsIntegrationTest {
 	@Test
 	void deleteMyDataErasesEverythingAboutTheUser() {
 		log("tea", 20.0);
+		ingest.ingest(Messages.text(chat, "food budget 5000"));
 		UUID user = userId();
 		ingest.ingest(Messages.text(chat, "delete my data"));
 		ingest.ingest(Messages.tap(chat, ButtonIds.DELETE_YES, channel.last().ref()));
 
 		assertThat(channel.edited.getLast().text()).isEqualTo(Replies.DELETED);
 		for (String table : List.of("users", "chat_links", "transactions", "messages", "audit_log",
-				"user_overrides")) {
+				"user_overrides", "budgets", "insights")) {
 			String column = table.equals("users") ? "id" : "user_id";
 			assertThat(jdbc.queryForObject("select count(*) from " + table + " where " + column + " = ?",
 					Long.class, user)).as(table).isZero();

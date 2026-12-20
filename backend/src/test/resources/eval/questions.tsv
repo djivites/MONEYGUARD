@@ -1,0 +1,22 @@
+# Questions for QuestionAccuracyLiveTest, asked on Sunday 2026-12-20. A dash means empty.
+# question, kind, from, to, category, shop, payment mode, comparison period (or a dash)
+how much did I spend this month?	TOTAL	2026-12-01	2026-12-20	-	-	-	-
+how much did I spend on food last month?	TOTAL	2026-11-01	2026-11-30	Food	-	-	-
+is mahine petrol pe kitna kharcha hua?	TOTAL	2026-12-01	2026-12-20	Fuel	-	-	-
+इस महीने खाने पर कितना खर्च हुआ?	TOTAL	2026-12-01	2026-12-20	Food	-	-	-
+kal kitna kharch kiya?	TOTAL	2026-12-19	2026-12-19	-	-	-	-
+how much have I spent on Swiggy in total so far?	TOTAL	2000-01-01	2026-12-20	-	Swiggy	-	-
+total spent by card last week	TOTAL	2026-12-07	2026-12-13	-	-	CARD	-
+how much did I spend between 5 and 10 december?	TOTAL	2026-12-05	2026-12-10	-	-	-	-
+where does most of my money go?	BY_CATEGORY	2026-12-01	2026-12-20	-	-	-	-
+show me my spending by category for november	BY_CATEGORY	2026-11-01	2026-11-30	-	-	-	-
+which shops did I spend the most at this year?	TOP_SHOPS	2026-01-01	2026-12-20	-	-	-	-
+biggest expenses last week	BIGGEST	2026-12-07	2026-12-13	-	-	-	-
+show my last 3 expenses	LIST	2000-01-01	2026-12-20	-	-	-	-
+when did I last pay for electricity?	LIST	2000-01-01	2026-12-20	Electricity	-	-	-
+did I spend more than last month?	COMPARE	2026-12-01	2026-12-20	-	-	-	2026-11-01 2026-11-30
+compare my food spending this week with last week	COMPARE	2026-12-14	2026-12-20	Food	-	-	2026-12-07 2026-12-13
+what is my daily average this month?	DAILY_AVERAGE	2026-12-01	2026-12-20	-	-	-	-
+which shares should I buy?	OTHER	-	-	-	-	-	-
+how much will I spend next month?	OTHER	-	-	-	-	-	-
+what is the capital of France?	OTHER	-	-	-	-	-	-

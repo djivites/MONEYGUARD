@@ -22,6 +22,12 @@ public class TestChannelConfiguration {
 
 	@Bean
 	@Primary
+	InMemoryQuestionMemory inMemoryQuestionMemory() {
+		return new InMemoryQuestionMemory();
+	}
+
+	@Bean
+	@Primary
 	InMemoryAuthStores inMemoryAuthStores() {
 		return new InMemoryAuthStores();
 	}

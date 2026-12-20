@@ -24,16 +24,21 @@ public class RouterAgent {
 			Map.entry("/start", "help"), Map.entry("/help", "help"), Map.entry("help", "help"),
 			Map.entry("/login", "login"), Map.entry("login", "login"), Map.entry("log in", "login"),
 			Map.entry("dashboard", "login"), Map.entry("/dashboard", "login"),
+			Map.entry("summary", "summary"), Map.entry("/summary", "summary"),
+			Map.entry("weekly", "summary"), Map.entry("weekly summary", "summary"),
+			Map.entry("weekly on", "weekly_on"), Map.entry("weekly off", "weekly_off"),
+			Map.entry("stop weekly", "weekly_off"),
 			Map.entry("undo", "undo"), Map.entry("/undo", "undo"),
 			Map.entry("delete my data", "delete_data"), Map.entry("/deletemydata", "delete_data"),
 			Map.entry("delete all my data", "delete_data"));
 
 	private static final Pattern GREETING = Pattern.compile(
 			"^(hi+|hello|hey|hii+|namaste|namaskar|good (morning|afternoon|evening)|thanks|thank you|ok|okay)[!. ]*$");
+	private static final Pattern BUDGET = Pattern.compile(".*(\\b(budgets?)\\b|बजट).*");
 	private static final Pattern CORRECTION = Pattern.compile(
 			"^(no|nope|nahi|wrong|galat|actually|change|correct|edit|not)\\b.*");
 	private static final Pattern QUESTION = Pattern.compile(
-			"^(how|what|when|where|which|show|list|kitna|kitne|kya|kab|total)\\b.*");
+			"^(how|what|when|where|which|show|list|kitna|kitne|kya|kab|total|compare|biggest|largest|average|did i|do i|am i)\\b.*");
 	/** "that was 300 not 250", "make it 300 instead of 250", "300 nahi 250". */
 	private static final Pattern REPLACES_AMOUNT = Pattern.compile(
 			".*\\d.*(\\b(not|nahi|instead of)|नहीं|नही)\\s+(rs\\.?\\s*|₹\\s*)?\\d.*");
@@ -84,6 +89,9 @@ public class RouterAgent {
 		}
 		if (GREETING.matcher(t).matches()) {
 			return Route.rule(Intent.GREETING);
+		}
+		if (BUDGET.matcher(t).matches()) {
+			return Route.rule(Intent.BUDGET);
 		}
 		if (t.endsWith("?") || QUESTION.matcher(t).matches() || QUESTION_HINDI.matcher(t).matches()) {
 			return Route.rule(Intent.QUESTION);

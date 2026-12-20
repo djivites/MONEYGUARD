@@ -97,13 +97,11 @@ class ExpenseLoggingIntegrationTest {
 	}
 
 	@Test
-	void questionsAndGreetingsNeedNoAi() {
-		ingest.ingest(Messages.text(chat, "how much did I spend on food?"));
+	void greetingsNeedNoAi() {
 		ingest.ingest(Messages.text(chat, "thanks"));
 
 		assertThat(llm.calls).isEmpty();
-		assertThat(channel.sent.get(0).text()).isEqualTo(Replies.QUESTIONS_NOT_YET);
-		assertThat(channel.sent.get(1).text()).isEqualTo(Replies.HELP);
+		assertThat(channel.last().text()).isEqualTo(Replies.HELP);
 	}
 
 	private void extractionReturns(Item... items) {

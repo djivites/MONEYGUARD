@@ -3,3 +3,7 @@ management:
   health:
     redis:
       enabled: false
+
+moneyguard:
+  insights:
+    weekly-check: "-"

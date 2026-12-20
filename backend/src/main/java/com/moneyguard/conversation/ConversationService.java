@@ -18,6 +18,10 @@ import com.moneyguard.agents.Route;
 import com.moneyguard.agents.RouterAgent;
 import com.moneyguard.auth.AuthProperties;
 import com.moneyguard.auth.LoginCodeService;
+import com.moneyguard.budgets.BudgetChat;
+import com.moneyguard.budgets.BudgetService;
+import com.moneyguard.insights.SpendingChat;
+import com.moneyguard.insights.WeeklySummary;
 import com.moneyguard.messaging.IncomingMessage;
 import com.moneyguard.messaging.MessageHandler;
 import com.moneyguard.messaging.MessageType;
@@ -55,12 +59,17 @@ public class ConversationService implements MessageHandler {
 	private final VoiceNotes voice;
 	private final AmountCorrection amounts;
 	private final ReceiptAgent receipts;
+	private final SpendingChat questions;
+	private final BudgetChat budgetChat;
+	private final BudgetService budgets;
+	private final WeeklySummary weekly;
 
 	ConversationService(UserRepository users, MessagingChannel channel, RouterAgent router,
 			ExtractionAgent extraction, CategorizerAgent categorizer, ExpenseService expenses,
 			PendingExpenseStore drafts, ButtonActions buttons,
 			LoginCodeService loginCodes, AuthProperties auth, VoiceNotes voice,
-			AmountCorrection amounts, ReceiptAgent receipts) {
+			AmountCorrection amounts, ReceiptAgent receipts, SpendingChat questions, BudgetChat budgetChat,
+			BudgetService budgets, WeeklySummary weekly) {
 		this.users = users;
 		this.channel = channel;
 		this.router = router;
@@ -74,6 +83,10 @@ public class ConversationService implements MessageHandler {
 		this.voice = voice;
 		this.amounts = amounts;
 		this.receipts = receipts;
+		this.questions = questions;
+		this.budgetChat = budgetChat;
+		this.budgets = budgets;
+		this.weekly = weekly;
 	}
 
 	@Override
@@ -148,7 +161,10 @@ public class ConversationService implements MessageHandler {
 		Route route = router.route(user.getId(), context.messageId(), context.message().text());
 		switch (route.intent()) {
 			case EXPENSE -> logExpenses(context, user, heard);
-			case QUESTION -> channel.send(chat, heard + Replies.QUESTIONS_NOT_YET);
+			case QUESTION -> channel.send(chat, heard
+					+ questions.answer(user.getId(), context.messageId(), context.message().text(), today(user)));
+			case BUDGET -> channel.send(chat,
+					heard + budgetChat.reply(user.getId(), context.message().text(), today(user)));
 			case CORRECTION -> channel.send(chat, heard + Replies.HOW_TO_CORRECT);
 			case COMMAND -> runCommand(chat, user, route.command());
 			case GREETING -> channel.send(chat, heard + Replies.HELP);
@@ -166,6 +182,14 @@ public class ConversationService implements MessageHandler {
 			case "login" -> channel.send(chat, loginCodes.issue(user.getId())
 				.map(code -> Replies.loginCode(code, LoginCodeService.VALID_FOR.toMinutes(), auth.dashboardUrl()))
 				.orElse(Replies.TOO_MANY_CODES));
+			case "summary" -> channel.send(chat, weekly.write(user.getId(), today(user).minusDays(6), today(user))
+				.orElse(Replies.NOTHING_THIS_WEEK));
+			case "weekly_on", "weekly_off" -> {
+				boolean on = command.equals("weekly_on");
+				user.setWeeklySummary(on);
+				users.save(user);
+				channel.send(chat, on ? Replies.WEEKLY_ON : Replies.WEEKLY_OFF);
+			}
 			case "delete_data" -> channel.send(chat, Replies.CONFIRM_DELETE,
 					List.of(List.of(new ReplyButton(ButtonIds.DELETE_YES, "🗑️ Yes, erase everything"),
 							new ReplyButton(ButtonIds.DELETE_NO, "Keep my data"))));
@@ -204,7 +228,8 @@ public class ConversationService implements MessageHandler {
 						e.currency(), e.merchant(), e.date(), e.paymentMode(), e.confidence()),
 						category.category(), context.messageId());
 				channel.send(chat, Replies.saved(saved.amount(), saved.currency(), saved.merchant(),
-						saved.category(), saved.date(), saved.paymentMode(), today), savedButtons(saved.id()));
+						saved.category(), saved.date(), saved.paymentMode(), today)
+						+ budgets.warnings(user.getId(), saved, today), savedButtons(saved.id()));
 			}
 			else {
 				askToSave(context, user, e, category, quote);
@@ -246,6 +271,10 @@ public class ConversationService implements MessageHandler {
 						new ReplyButton(ButtonIds.of(ButtonIds.CANCEL, target), "❌ Cancel")),
 				List.of(new ReplyButton(ButtonIds.of(ButtonIds.CHANGE_AMOUNT, target), "✏️ Amount"),
 						new ReplyButton(ButtonIds.of(ButtonIds.CHOOSE_CATEGORY, target), "✏️ Category")));
+	}
+
+	private static LocalDate today(User user) {
+		return LocalDate.now(zoneOf(user));
 	}
 
 	static ZoneId zoneOf(User user) {

@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.moneyguard.IntegrationTest;
 import com.moneyguard.agents.ExtractionAgent.LlmResult;
 import com.moneyguard.agents.ExtractionAgent.LlmResult.Item;
+import com.moneyguard.agents.QuestionAgent.LlmQuestion;
 import com.moneyguard.common.IdentifierHasher;
 import com.moneyguard.messaging.ChannelType;
 import com.moneyguard.messaging.MessageIngestService;
@@ -75,9 +76,11 @@ class VoiceNoteIntegrationTest {
 	void commandsAndQuestionsCanBeSpoken() {
 		say("Undo.");
 		assertThat(channel.last().text()).isEqualTo(Replies.NOTHING_TO_UNDO);
-		say("इस महीने कितना खर्च हुआ?");
-		assertThat(channel.last().text()).endsWith(Replies.QUESTIONS_NOT_YET);
 		assertThat(llm.calls).isEmpty();
+
+		llm.answer(LlmQuestion.class, new LlmQuestion("TOTAL", null, null, null, null, null, null, null, null));
+		say("इस महीने कितना खर्च हुआ?");
+		assertThat(channel.last().text()).isEqualTo("🎤 “इस महीने कितना खर्च हुआ?”\nNo expenses since you started.");
 	}
 
 	@Test
