@@ -38,6 +38,10 @@ public class BudgetService {
 			return spent.multiply(HUNDRED).divide(limit, 0, RoundingMode.DOWN).intValue();
 		}
 
+		public boolean isOver() {
+			return spent.compareTo(limit) > 0;
+		}
+
 		/** "Food: ₹4,000 of ₹5,000 (80%)". */
 		public String line() {
 			return name + ": " + Money.format(spent, Money.RUPEES) + " of " + Money.format(limit, Money.RUPEES) + " ("
@@ -82,8 +86,8 @@ public class BudgetService {
 	}
 
 	/**
-	 * What to tell the user right after this expense was saved: one line for each budget it pushed
-	 * past 80% or past its limit. Empty when nothing was crossed, so the user is not nagged.
+	 * What to tell the user right after this expense was saved: one line for each budget it belongs
+	 * to that is over its limit, every time, or that it has just pushed past 80%, once.
 	 */
 	@Transactional(readOnly = true)
 	public String warnings(UUID userId, ExpenseView saved, LocalDate today) {
@@ -97,13 +101,12 @@ public class BudgetService {
 			}
 			Status now = status(userId, budget, today);
 			BigDecimal before = now.spent().subtract(saved.amount());
-			if (now.spent().compareTo(now.limit()) > 0 && before.compareTo(now.limit()) <= 0) {
+			if (now.isOver()) {
 				out.append("\n🚨 Over your ").append(label(now)).append(" budget: ")
 					.append(Money.format(now.spent(), Money.RUPEES)).append(" of ")
 					.append(Money.format(now.limit(), Money.RUPEES)).append(" this month.");
 			}
-			else if (now.spent().compareTo(now.limit()) <= 0 && reaches(now.spent(), now.limit())
-					&& !reaches(before, now.limit())) {
+			else if (reaches(now.spent(), now.limit()) && !reaches(before, now.limit())) {
 				out.append("\n⚠️ ").append(now.percent()).append("% of your ").append(label(now))
 					.append(" budget used, ").append(Money.format(now.limit().subtract(now.spent()), Money.RUPEES))
 					.append(" left this month.");

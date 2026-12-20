@@ -101,7 +101,7 @@ class InsightsChatIntegrationTest {
 	}
 
 	@Test
-	void crossingABudgetIsMentionedOnceWhenSaving() {
+	void nearingABudgetIsMentionedOnceAndBeingOverItEveryTime() {
 		send("food budget 1000");
 		assertThat(spend("lunch", 700, "Eating out")).doesNotContain("budget");
 		assertThat(spend("dinner", 150, "Eating out"))
@@ -109,7 +109,15 @@ class InsightsChatIntegrationTest {
 		assertThat(spend("chai", 50, "Tea and snacks")).doesNotContain("budget");
 		assertThat(spend("auto", 900, "Cab and auto")).doesNotContain("budget");
 		assertThat(spend("dinner", 200, "Eating out")).endsWith("\n🚨 Over your Food budget: ₹1,100 of ₹1,000 this month.");
-		assertThat(spend("dinner", 200, "Eating out")).doesNotContain("budget");
+		assertThat(spend("dinner", 200, "Eating out")).endsWith("\n🚨 Over your Food budget: ₹1,300 of ₹1,000 this month.");
+		assertThat(spend("auto", 50, "Cab and auto")).doesNotContain("budget");
+	}
+
+	@Test
+	void aBudgetThatIsAlreadyExceededSaysSo() {
+		spend("biryani", 620, "Eating out");
+		assertThat(send("food budget 400")).endsWith("₹620 (155%).\n🚨 You're already over it.");
+		assertThat(spend("lunch", 100, "Eating out")).endsWith("\n🚨 Over your Food budget: ₹720 of ₹400 this month.");
 	}
 
 	@Test

@@ -103,7 +103,7 @@ public class BudgetChat {
 		Status status = budgets.set(userId, category, amount, today);
 		return "🎯 " + (category == null ? "Total" : name) + " budget set to " + Money.format(amount, Money.RUPEES)
 				+ " a month. Spent so far this month: " + Money.format(status.spent(), Money.RUPEES) + " ("
-				+ status.percent() + "%).";
+				+ status.percent() + "%)." + (status.isOver() ? "\n🚨 You're already over it." : "");
 	}
 
 	private String overview(UUID userId, LocalDate today) {

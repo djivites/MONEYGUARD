@@ -142,7 +142,7 @@ and is tagged (`v0.1`, `v0.2`, ...).
   encrypted in Redis.
 - Budgets per calendar month, for everything or one category ("monthly budget 20000", "food budget
   5000", "budget", "remove food budget"), understood by rules without AI. Saving an expense says so
-  when it takes a budget past 80% or past its limit. They are kept in the `budgets` table.
+  once when it takes a budget past 80%, and every time while the budget is exceeded. They are kept in the `budgets` table.
 - Weekly summary every Monday from 9 am in the user's time zone, sent once and kept in the
   `insights` table. If the server was off, it goes out until Wednesday evening. "weekly off" stops
   it; "summary" shows the last seven days at any time. It carries a "not financial advice" note.
