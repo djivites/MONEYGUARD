@@ -42,7 +42,7 @@ export default function ExpenseList({ month, today, category, search, onFilter, 
 
   const pages = data ? Math.ceil(data.total / data.size) : 0
   return (
-    <section aria-labelledby="expenses">
+    <section className="card" aria-labelledby="expenses">
       <h2 id="expenses">Expenses</h2>
       <div className="filters">
         <SearchBox key={month} value={search} onChange={(q) => onFilter({ q })} />
@@ -125,13 +125,13 @@ export default function ExpenseList({ month, today, category, search, onFilter, 
       )}
       {data && pages > 1 && (
         <nav className="pager" aria-label="Pages">
-          <button type="button" disabled={page === 0} onClick={() => setPaging({ filter, page: page - 1 })}>
+          <button type="button" className="button quiet" disabled={page === 0} onClick={() => setPaging({ filter, page: page - 1 })}>
             Newer
           </button>
           <span>
             Page {page + 1} of {pages}
           </span>
-          <button type="button" disabled={page + 1 >= pages} onClick={() => setPaging({ filter, page: page + 1 })}>
+          <button type="button" className="button quiet" disabled={page + 1 >= pages} onClick={() => setPaging({ filter, page: page + 1 })}>
             Older
           </button>
         </nav>

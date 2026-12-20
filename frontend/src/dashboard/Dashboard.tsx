@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { api, type Me } from '../lib/api.ts'
 import { botLink } from '../lib/bot.ts'
-import { addMonths, dayLabel, money, monthLabel } from '../lib/format.ts'
+import { addMonths, dayLabel, money, monthEnd, monthLabel } from '../lib/format.ts'
 import { useSession } from '../lib/session.tsx'
 import { useLoad } from '../lib/useLoad.ts'
 import CategoryBars from './CategoryBars.tsx'
@@ -33,9 +33,9 @@ export default function Dashboard({ me }: { me: Me }) {
 
   return (
     <div className="dashboard">
-      <section className="overview">
-        <div className="inner">
-          <div>
+      <div className="inner">
+        <section className="overview" aria-label="The month at a glance">
+          <div className="card">
             <nav className="month-nav" aria-label="Month">
               <button type="button" onClick={() => showMonth(addMonths(month, -1))} aria-label="Previous month">
                 ‹
@@ -53,12 +53,25 @@ export default function Dashboard({ me }: { me: Me }) {
             {data && (
               <div aria-busy={summary.loading}>
                 <p className="total">{money(data.total)}</p>
-                <p>
-                  spent on {data.count} {data.count === 1 ? 'expense' : 'expenses'}
-                </p>
-                <p>{comparison(data.total, data.previousTotal, data.previousThrough, data.month === thisMonth)}</p>
+                <p className="muted">{comparison(data.total, data.previousTotal, data.previousThrough, data.month === thisMonth)}</p>
                 {data.otherCurrencies.length > 0 && (
                   <p>Not included: {data.otherCurrencies.map((c) => money(c.total, c.currency)).join(', ')}</p>
+                )}
+                {data.count > 0 && (
+                  <dl className="figures">
+                    <div>
+                      <dt>Expenses</dt>
+                      <dd>{data.count}</dd>
+                    </div>
+                    <div>
+                      <dt>A day, on average</dt>
+                      <dd>{money(Math.round(data.total / days(data.month, me.today)))}</dd>
+                    </div>
+                    <div>
+                      <dt>Most spent on</dt>
+                      <dd>{data.categories[0]?.name ?? 'No category'}</dd>
+                    </div>
+                  </dl>
                 )}
               </div>
             )}
@@ -72,11 +85,9 @@ export default function Dashboard({ me }: { me: Me }) {
             )}
           </div>
           {data && <TrendChart trend={data.trend} selected={month} onSelect={showMonth} />}
-        </div>
-      </section>
+        </section>
 
-      <div className="inner columns">
-        <section aria-labelledby="by-category">
+        <section className="card" aria-labelledby="by-category">
           <h2 id="by-category">By category</h2>
           {data && data.categories.length > 0 && (
             <CategoryBars
@@ -112,6 +123,11 @@ export default function Dashboard({ me }: { me: Me }) {
       </div>
     </div>
   )
+}
+
+/** Days to average over: the whole month, or up to today while it is still running. */
+function days(month: string, today: string): number {
+  return Number((today.startsWith(month) ? today : monthEnd(month)).slice(8))
 }
 
 function comparison(total: number, previous: number, through: string, running: boolean): string {
