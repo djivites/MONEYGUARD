@@ -28,42 +28,44 @@ export default function Login() {
 
   const problem = error ?? (state.status === 'out' ? state.problem : undefined)
   return (
-    <section className="page narrow">
-      <h1>Log in</h1>
-      <ol className="steps">
-        <li>
-          Send <strong>login</strong> to{' '}
-          <a href={botLink('login')} target="_blank" rel="noreferrer">
-            @{BOT_NAME}
-          </a>{' '}
-          on Telegram.
-        </li>
-        <li>Type the code it sends you. It works for 5 minutes.</li>
-      </ol>
-      <form onSubmit={submit}>
-        <label htmlFor="code">Login code</label>
-        <input
-          id="code"
-          className="code-input"
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-          placeholder="K7QM-2XPA"
-          autoComplete="one-time-code"
-          autoCapitalize="characters"
-          spellCheck={false}
-          maxLength={20}
-          required
-          aria-describedby={problem ? 'login-error' : undefined}
-        />
-        {problem && (
-          <p id="login-error" className="error" role="alert">
-            {problem}
-          </p>
-        )}
-        <button className="button" disabled={busy}>
-          {busy ? 'Logging in…' : 'Log in'}
-        </button>
-      </form>
+    <section className="login">
+      <div className="card">
+        <h1>Log in</h1>
+        <ol className="steps">
+          <li>
+            Send <strong>login</strong> to{' '}
+            <a href={botLink('login')} target="_blank" rel="noreferrer">
+              @{BOT_NAME}
+            </a>{' '}
+            on Telegram.
+          </li>
+          <li>Type the code it sends you. It works for 5 minutes.</li>
+        </ol>
+        <form onSubmit={submit}>
+          <label htmlFor="code">Login code</label>
+          <input
+            id="code"
+            className="code-input"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="K7QM-2XPA"
+            autoComplete="one-time-code"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={20}
+            required
+            aria-describedby={problem ? 'login-error' : undefined}
+          />
+          {problem && (
+            <p id="login-error" className="error" role="alert">
+              {problem}
+            </p>
+          )}
+          <button className="button" disabled={busy}>
+            {busy ? 'Logging in…' : 'Log in'}
+          </button>
+        </form>
+      </div>
     </section>
   )
 }
