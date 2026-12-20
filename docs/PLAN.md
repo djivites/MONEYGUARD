@@ -139,7 +139,10 @@ and is tagged (`v0.1`, `v0.2`, ...).
   categories around it. Nodes are real buttons, so they work with a mouse, touch or keyboard.
 - The 3D library loads only on the landing page, after the text. The scene stops when scrolled
   away, stands still under "reduce motion", and falls back to a picture without WebGL.
-- Dashboard: cards, and the number of expenses, daily average and top category.
+- In the hero, a message is typed, spoken or photographed, the bot answers, and its category
+  lights up around the coin. Below it, the dashboard's own components show an example month.
+- Dashboard: cards, an icon for each category, the number of expenses, daily average and top
+  category, and this month's budgets (`GET /api/budgets`; they are still changed only in chat).
 
 ## Phase 5 deliverables
 
