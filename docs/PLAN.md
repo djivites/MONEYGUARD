@@ -135,10 +135,14 @@ and is tagged (`v0.1`, `v0.2`, ...).
 
 - One dark look for every page: theme colors and shared styles in `frontend/src/index.css`
   (Tailwind CSS 4), Outfit as the typeface, served from our own site.
-- Landing page in one file, `frontend/src/pages/Home.tsx`: a Three.js coin with eight example
-  categories around it. Nodes are real buttons, so they work with a mouse, touch or keyboard.
-- The 3D library loads only on the landing page, after the text. The scene stops when scrolled
-  away, stands still under "reduce motion", and falls back to a picture without WebGL.
+- Landing page, `frontend/src/pages/Home.tsx`: one Three.js scene behind the page
+  (`frontend/src/scene/coinScene.ts`). Small coins circle a big rupee coin, then build one stack
+  per category, a spiral around the chat and the logo's shield as the page scrolls. The category
+  nodes are real buttons, so they work with a mouse, touch or keyboard. The login page reuses it.
+- The 3D library loads only on the landing and login pages, after the text. Phones get fewer coins
+  and no glow, and a slow computer drops the glow and then some sharpness by itself.
+- Cards lean towards the mouse, numbers count up and the dashboard's coin flips when the total
+  changes (`frontend/src/lib/motion.ts`). Under "reduce motion" everything stands still.
 - In the hero, a message is typed, spoken or photographed, the bot answers, and its category
   lights up around the coin. Below it, the dashboard's own components show an example month.
 - Dashboard: cards, an icon for each category, the number of expenses, daily average and top
