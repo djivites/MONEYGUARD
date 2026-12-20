@@ -24,6 +24,8 @@ backend/    Spring Boot app (com.moneyguard)
   messaging/    chat channel interface (Telegram / console) and inbound messages
   users/        users and hashed Telegram chat links
   transactions/ expenses
+  insights/     answers to questions, weekly summary
+  budgets/      monthly budgets and warnings
   categories/   categories, merchant rules, per-user overrides, startup seeder
   audit/        agent decision log
   common/       shared helpers (identifier hashing)
@@ -122,6 +124,8 @@ All backend settings come from environment variables or `backend/.env`. See
 - Voice notes are sent to a speech service (Sarvam) to become text. Personal details spoken in one
   cannot be hidden from that service; they are masked before the text reaches the AI provider.
   MoneyGuard holds the recording in memory only and never stores it.
+- Answers to spending questions are computed by the database; the AI only sees the question, never the
+  amounts.
 - Receipt photos are sent to Google's Gemini as they are, because details inside a picture cannot be
   masked. Cover anything private first. MoneyGuard does not store the photo.
 - Insights are informational only, not investment advice.

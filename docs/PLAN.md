@@ -131,6 +131,28 @@ and is tagged (`v0.1`, `v0.2`, ...).
 - For Phase 6: check Google's terms for the free Gemini plan before inviting users. Photos cannot
   be masked, and free-plan content may be used to improve Google's products.
 
+## Phase 5 deliverables
+
+- Questions in the chat, typed or spoken ("how much on food last month?", "biggest expenses last
+  week", "did I spend more than last month?"). Groq turns the question into a small search plan
+  (what, which dates, which category, shop or payment mode); fixed database queries produce every
+  number and the code writes the sentence. The AI never sees the amounts. One Groq request each.
+- Every answer names the period it used, so a misunderstood question is easy to spot.
+- Follow-ups ("and last month?") work for 30 minutes: the last plan, without amounts, is kept
+  encrypted in Redis.
+- Budgets per calendar month, for everything or one category ("monthly budget 20000", "food budget
+  5000", "budget", "remove food budget"), understood by rules without AI. Saving an expense says so
+  when it takes a budget past 80% or past its limit. They are kept in the `budgets` table.
+- Weekly summary every Monday from 9 am in the user's time zone, sent once and kept in the
+  `insights` table. If the server was off, it goes out until Wednesday evening. "weekly off" stops
+  it; "summary" shows the last seven days at any time. It carries a "not financial advice" note.
+- Exit check: `SpendingAnswersIntegrationTest` adds up 150 random expenses a second time in plain
+  Java and compares them with the answers for every category, period and payment mode.
+- Understanding: `QuestionAccuracyLiveTest`, 20 questions and 2 follow-ups in English, Hindi and
+  Hinglish. On 2026-12-20, 20 of 22 were understood. One miss is fixed in code (a shop name was
+  also limited to a category nobody mentioned) and was not measured again; the other used all time
+  instead of this month.
+
 ## Rules that hold in every phase
 
 - The schema lives in the JPA entities; no hand-written DDL or seed SQL.
