@@ -15,15 +15,18 @@ export default function App() {
   return (
     <>
       <header className="app-header">
-        <Link className="brand" to={loggedIn ? '/dashboard' : '/'}>
-          MoneyGuard
-        </Link>
-        {loggedIn && (
-          <button type="button" className="link-button" onClick={() => logout().catch(() => {})}>
-            Log out
-          </button>
-        )}
-        {state.status === 'out' && <Link to="/login">Log in</Link>}
+        <div className="inner">
+          <Link className="brand" to={loggedIn ? '/dashboard' : '/'}>
+            <img src="/favicon.svg" alt="" />
+            MoneyGuard
+          </Link>
+          {loggedIn && (
+            <button type="button" className="link-button" onClick={() => logout().catch(() => {})}>
+              Log out
+            </button>
+          )}
+          {state.status === 'out' && <Link to="/login">Log in</Link>}
+        </div>
       </header>
       <main>
         <Suspense fallback={<p className="page">Loading…</p>}>
