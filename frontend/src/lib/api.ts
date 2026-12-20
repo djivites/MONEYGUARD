@@ -51,6 +51,14 @@ export interface Category {
   parentId: number | null
 }
 
+export interface Budget {
+  /** The category, or "Total" for the budget over everything. */
+  name: string
+  limit: number
+  /** This month so far. */
+  spent: number
+}
+
 export interface Summary {
   month: string
   total: number
@@ -106,6 +114,7 @@ export const api = {
   logout: () => request<void>('POST', '/api/auth/logout'),
   me: () => request<Me>('GET', '/api/me'),
   categories: (signal?: AbortSignal) => request<Category[]>('GET', '/api/categories', undefined, signal),
+  budgets: (signal?: AbortSignal) => request<Budget[]>('GET', '/api/budgets', undefined, signal),
   summary: (month: string, signal?: AbortSignal) =>
     request<Summary>('GET', `/api/summary?month=${month}`, undefined, signal),
   expenses: ({ page, ...filter }: ExpenseQuery, signal?: AbortSignal) => {

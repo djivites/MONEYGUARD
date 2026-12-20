@@ -27,6 +27,7 @@ import com.moneyguard.IntegrationTest;
 import com.moneyguard.agents.CategorizerAgent;
 import com.moneyguard.auth.SessionCookie;
 import com.moneyguard.auth.SessionTokens;
+import com.moneyguard.budgets.BudgetService;
 import com.moneyguard.categories.Category;
 import com.moneyguard.categories.CategoryRepository;
 import com.moneyguard.transactions.Transaction;
@@ -49,6 +50,7 @@ class DashboardApiIntegrationTest {
 	@Autowired CategoryRepository categories;
 	@Autowired CategorizerAgent categorizer;
 	@Autowired SessionTokens tokens;
+	@Autowired BudgetService budgets;
 
 	private User me;
 	private User stranger;
@@ -103,6 +105,21 @@ class DashboardApiIntegrationTest {
 			.andExpect(jsonPath("$.total").value(0))
 			.andExpect(jsonPath("$.previousTotal").value(100.0))
 			.andExpect(jsonPath("$.previousThrough").value(sameDay.toString()));
+	}
+
+	@Test
+	void budgetsShowThisMonthsSpendingAndOnlyMyOwn() throws Exception {
+		budgets.set(me.getId(), category("Food"), new BigDecimal("500"), TODAY);
+		budgets.set(me.getId(), null, new BigDecimal("2000"), TODAY);
+		budgets.set(stranger.getId(), category("Transport"), new BigDecimal("9"), TODAY);
+		save(me, "620", "DMart", "Groceries", TODAY);
+		save(me, "80", "Uber", "Cab and auto", TODAY);
+
+		call(get("/api/budgets")).andExpect(status().isOk())
+			.andExpect(jsonPath("$[*].name").value(contains("Food", "Total")))
+			.andExpect(jsonPath("$[*].limit").value(contains(500.0, 2000.0)))
+			.andExpect(jsonPath("$[*].spent").value(contains(620.0, 700.0)));
+		mvc.perform(get("/api/budgets")).andExpect(status().isUnauthorized());
 	}
 
 	@Test

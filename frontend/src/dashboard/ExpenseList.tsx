@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import CategoryIcon from '../components/CategoryIcon.tsx'
 import { api, type Expense } from '../lib/api.ts'
 import { capitalize, dayLabel, money, monthEnd, monthLabel } from '../lib/format.ts'
+import { leanToPointer } from '../lib/motion.ts'
 import { useSession } from '../lib/session.tsx'
 import { useLoad } from '../lib/useLoad.ts'
 import CategoryOptions from './CategoryOptions.tsx'
@@ -40,9 +42,15 @@ export default function ExpenseList({ month, today, category, search, onFilter, 
     onChanged()
   }
 
+  /** "Groceries" belongs to "Food", which is what the icons are for. */
+  function topLevel(id: number | null): string | undefined {
+    const category = categories.data?.find((c) => c.id === id)
+    return category?.parentId ? topLevel(category.parentId) : category?.name
+  }
+
   const pages = data ? Math.ceil(data.total / data.size) : 0
   return (
-    <section aria-labelledby="expenses">
+    <section className="card lit flat" aria-labelledby="expenses" {...leanToPointer}>
       <h2 id="expenses">Expenses</h2>
       <div className="filters">
         <SearchBox key={month} value={search} onChange={(q) => onFilter({ q })} />
@@ -64,7 +72,14 @@ export default function ExpenseList({ month, today, category, search, onFilter, 
           </button>
         </p>
       )}
-      {!data && loading && <p className="muted">Loading…</p>}
+      {!data && loading && (
+        <div role="status">
+          <span className="visually-hidden">Loading expenses…</span>
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="skeleton row" />
+          ))}
+        </div>
+      )}
       {data && data.total === 0 && (
         <p className="muted">
           {category || search
@@ -94,14 +109,21 @@ export default function ExpenseList({ month, today, category, search, onFilter, 
             </tr>
           </thead>
           <tbody>
-            {data.items.map((e) => {
+            {data.items.map((e, i) => {
               const name = capitalize(e.merchant ?? 'Expense')
               return (
-                <tr key={e.id}>
+                <tr key={e.id} style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}>
                   <td className="cell-date">{dayLabel(e.date)}</td>
                   <td className="cell-what">
-                    {name}
-                    {e.note && <span className="muted note">{e.note}</span>}
+                    <div className="what">
+                      <span className="tile">
+                        <CategoryIcon name={topLevel(e.categoryId)} />
+                      </span>
+                      <span>
+                        {name}
+                        {e.note && <span className="muted note">{e.note}</span>}
+                      </span>
+                    </div>
                   </td>
                   <td className="cell-category">{e.category ?? 'No category'}</td>
                   <td className="cell-mode">{e.paymentMode ? PAYMENT_MODES[e.paymentMode] : ''}</td>
@@ -125,13 +147,13 @@ export default function ExpenseList({ month, today, category, search, onFilter, 
       )}
       {data && pages > 1 && (
         <nav className="pager" aria-label="Pages">
-          <button type="button" disabled={page === 0} onClick={() => setPaging({ filter, page: page - 1 })}>
+          <button type="button" className="button quiet" disabled={page === 0} onClick={() => setPaging({ filter, page: page - 1 })}>
             Newer
           </button>
           <span>
             Page {page + 1} of {pages}
           </span>
-          <button type="button" disabled={page + 1 >= pages} onClick={() => setPaging({ filter, page: page + 1 })}>
+          <button type="button" className="button quiet" disabled={page + 1 >= pages} onClick={() => setPaging({ filter, page: page + 1 })}>
             Older
           </button>
         </nav>

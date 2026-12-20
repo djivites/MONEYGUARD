@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { fetchHealth, type HealthStatus } from '../lib/api.ts'
 
 const LABELS: Record<HealthStatus, string> = {
-  UP: 'Backend is up',
-  DOWN: 'Backend is unreachable',
-  UNKNOWN: 'Checking backend…',
+  UP: 'MoneyGuard is online',
+  DOWN: 'MoneyGuard is offline',
+  UNKNOWN: 'Checking…',
 }
 
 export default function BackendStatus() {

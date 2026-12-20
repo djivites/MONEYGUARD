@@ -1,3 +1,4 @@
+import CategoryIcon from '../components/CategoryIcon.tsx'
 import type { Summary } from '../lib/api.ts'
 import { money } from '../lib/format.ts'
 
@@ -17,6 +18,9 @@ export default function CategoryBars({ categories, total, selected, onSelect }: 
         const id = c.id === null ? '' : String(c.id)
         const row = (
           <>
+            <span className="tile">
+              <CategoryIcon name={c.name} />
+            </span>
             <span className="bar-name">{c.name ?? 'No category'}</span>
             <span className="bar-value">
               {money(c.total)} <span className="muted">{share(c.total, total)}</span>
