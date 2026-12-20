@@ -1,7 +1,9 @@
 import { useSearchParams } from 'react-router-dom'
+import FlipCoin from '../components/FlipCoin.tsx'
 import { api, type Me } from '../lib/api.ts'
 import { botLink } from '../lib/bot.ts'
 import { addMonths, dayLabel, money, monthEnd, monthLabel } from '../lib/format.ts'
+import { leanToPointer, useCountUp } from '../lib/motion.ts'
 import { useSession } from '../lib/session.tsx'
 import { useLoad } from '../lib/useLoad.ts'
 import Budgets from './Budgets.tsx'
@@ -19,6 +21,7 @@ export default function Dashboard({ me }: { me: Me }) {
 
   const summary = useLoad(month, (signal) => api.summary(month, signal), signedOut)
   const data = summary.data
+  const total = useCountUp(data?.total ?? 0)
   const budgets = useLoad('budgets', api.budgets, signedOut)
 
   function update(changes: Record<string, string>) {
@@ -37,7 +40,7 @@ export default function Dashboard({ me }: { me: Me }) {
     <div className="dashboard">
       <div className="inner">
         <section className="overview" aria-label="The month at a glance">
-          <div className="card">
+          <div className="card lit" {...leanToPointer}>
             <nav className="month-nav" aria-label="Month">
               <button type="button" onClick={() => showMonth(addMonths(month, -1))} aria-label="Previous month">
                 ‹
@@ -55,7 +58,10 @@ export default function Dashboard({ me }: { me: Me }) {
             {!data && !summary.error && <div className="skeleton total-space" />}
             {data && (
               <div aria-busy={summary.loading}>
-                <p className="total">{money(data.total)}</p>
+                <div className="total-row">
+                  <p className="total">{money(total)}</p>
+                  <FlipCoin value={data.total} />
+                </div>
                 <p className="muted">{comparison(data.total, data.previousTotal, data.previousThrough, data.month === thisMonth)}</p>
                 {data.otherCurrencies.length > 0 && (
                   <p>Not included: {data.otherCurrencies.map((c) => money(c.total, c.currency)).join(', ')}</p>
@@ -98,7 +104,7 @@ export default function Dashboard({ me }: { me: Me }) {
 
         <div className="side">
           {month === thisMonth && budgets.data && (
-            <section className="card" aria-labelledby="budgets">
+            <section className="card lit" aria-labelledby="budgets" {...leanToPointer}>
               <h2 id="budgets">Budgets this month</h2>
               {budgets.data.length > 0 ? (
                 <Budgets budgets={budgets.data} />
@@ -113,7 +119,7 @@ export default function Dashboard({ me }: { me: Me }) {
               )}
             </section>
           )}
-          <section className="card" aria-labelledby="by-category">
+          <section className="card lit" aria-labelledby="by-category" {...leanToPointer}>
             <h2 id="by-category">By category</h2>
             {data && data.categories.length > 0 && (
               <CategoryBars
