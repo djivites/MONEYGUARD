@@ -37,6 +37,11 @@ public class User {
 
 	private LocalTime quietHoursEnd;
 
+	/** Whether the bot may send its weekly summary. */
+	@ColumnDefault("true")
+	@Column(nullable = false)
+	private boolean weeklySummary = true;
+
 	/** When the user accepted the data-handling notice on first use. */
 	private Instant consentAt;
 
@@ -55,6 +60,8 @@ public class User {
 	public void setQuietHoursStart(LocalTime quietHoursStart) { this.quietHoursStart = quietHoursStart; }
 	public LocalTime getQuietHoursEnd() { return quietHoursEnd; }
 	public void setQuietHoursEnd(LocalTime quietHoursEnd) { this.quietHoursEnd = quietHoursEnd; }
+	public boolean isWeeklySummary() { return weeklySummary; }
+	public void setWeeklySummary(boolean weeklySummary) { this.weeklySummary = weeklySummary; }
 	public Instant getConsentAt() { return consentAt; }
 	public void setConsentAt(Instant consentAt) { this.consentAt = consentAt; }
 	public Instant getCreatedAt() { return createdAt; }

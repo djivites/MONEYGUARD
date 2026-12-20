@@ -5,6 +5,9 @@ management:
       enabled: false
 
 moneyguard:
+  insights:
+    # Off: tests run the weekly job themselves.
+    weekly-check: "-"
   auth:
     jwt-secret: test-only-jwt-secret-of-at-least-32-characters
   processing:
