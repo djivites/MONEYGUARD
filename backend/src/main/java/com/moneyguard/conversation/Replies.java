@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
+import com.moneyguard.common.Money;
 import com.moneyguard.speech.SpeechToText;
 import com.moneyguard.transactions.PaymentMode;
 
@@ -33,7 +34,9 @@ final class Replies {
 			• auto 80, tea 20
 			• kal 500 ka petrol upi
 			Tap the buttons under an entry to fix or undo it.
-			Commands: "login" opens your dashboard, "undo" removes your last entry, \
+			Ask: "how much on food this month?", "biggest expenses last week"
+			Budgets: "food budget 5000", "monthly budget 20000", "budget"
+			Commands: "login" opens your dashboard, "summary" shows your last 7 days, "undo" removes your last entry, \
 			"delete my data" erases everything.""";
 
 	static final String TOO_MANY_CODES = "You've asked for several codes already. Please try again in 15 minutes.";
@@ -44,8 +47,12 @@ final class Replies {
 				+ "Don't share it: anyone with this code can see your expenses.";
 	}
 
-	static final String QUESTIONS_NOT_YET =
-			"I can't answer spending questions yet; that's coming soon. For now, send me what you spend.";
+	static final String NOTHING_THIS_WEEK = "📊 No expenses in the last 7 days, so there's nothing to sum up yet.";
+
+	static final String WEEKLY_ON = "📊 Done. You'll get a summary every Monday morning.";
+
+	static final String WEEKLY_OFF =
+			"📊 Done. No more weekly summaries. Send \"weekly on\" to get them again, or \"summary\" anytime.";
 
 	static final String HOW_TO_CORRECT =
 			"To fix an entry, tap ✏️ Amount or ✏️ Category on it. Already saved? Tap ↩️ Undo and send it again.";
@@ -132,31 +139,7 @@ final class Replies {
 	}
 
 	static String money(BigDecimal amount, String currency) {
-		BigDecimal value = amount.setScale(2, java.math.RoundingMode.HALF_UP);
-		boolean wholeRupees = value.stripTrailingZeros().scale() <= 0;
-		String plain = value.abs().toPlainString();
-		String rupees = plain.substring(0, plain.indexOf('.'));
-		String number = indianGrouping(rupees) + (wholeRupees ? "" : plain.substring(plain.indexOf('.')));
-		if (value.signum() < 0) {
-			number = "-" + number;
-		}
-		return currency == null || "INR".equals(currency) ? "₹" + number : currency + " " + number;
-	}
-
-	/** 1,50,000 style: the last three digits, then groups of two (lakh, crore). */
-	static String indianGrouping(String digits) {
-		if (digits.length() <= 3) {
-			return digits;
-		}
-		String head = digits.substring(0, digits.length() - 3);
-		String tail = digits.substring(digits.length() - 3);
-		StringBuilder grouped = new StringBuilder();
-		int first = head.length() % 2 == 0 ? 2 : 1;
-		grouped.append(head, 0, first);
-		for (int i = first; i < head.length(); i += 2) {
-			grouped.append(',').append(head, i, i + 2);
-		}
-		return grouped.append(',').append(tail).toString();
+		return Money.format(amount, currency);
 	}
 
 	static String label(String merchant) {

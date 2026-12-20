@@ -3,7 +3,7 @@ package com.moneyguard.agents;
 /**
  * The router's decision.
  *
- * @param command   set for {@link Intent#COMMAND}: help, undo or delete_data
+ * @param command   set for {@link Intent#COMMAND}: for example help, undo or delete_data
  * @param decidedBy "rule" (no AI call) or "llm"
  */
 public record Route(Intent intent, String command, double confidence, String decidedBy) {
