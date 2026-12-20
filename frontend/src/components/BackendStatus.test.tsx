@@ -11,11 +11,11 @@ function mockFetch(response: Promise<Response>) {
 test('shows up when the health check passes', async () => {
   mockFetch(Promise.resolve(new Response(JSON.stringify({ status: 'UP' }), { status: 200 })))
   render(<BackendStatus />)
-  expect(await screen.findByText('Backend is up')).toBeInTheDocument()
+  expect(await screen.findByText('MoneyGuard is online')).toBeInTheDocument()
 })
 
 test('shows unreachable when the request fails', async () => {
   mockFetch(Promise.reject(new TypeError('network')))
   render(<BackendStatus />)
-  expect(await screen.findByText('Backend is unreachable')).toBeInTheDocument()
+  expect(await screen.findByText('MoneyGuard is offline')).toBeInTheDocument()
 })
