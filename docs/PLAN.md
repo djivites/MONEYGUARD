@@ -131,6 +131,16 @@ and is tagged (`v0.1`, `v0.2`, ...).
 - For Phase 6: check Google's terms for the free Gemini plan before inviting users. Photos cannot
   be masked, and free-plan content may be used to improve Google's products.
 
+## Website redesign (before Phase 6, branch `ui-redesign`)
+
+- One dark look for every page: theme colors and shared styles in `frontend/src/index.css`
+  (Tailwind CSS 4), Outfit as the typeface, served from our own site.
+- Landing page in one file, `frontend/src/pages/Home.tsx`: a Three.js coin with eight example
+  categories around it. Nodes are real buttons, so they work with a mouse, touch or keyboard.
+- The 3D library loads only on the landing page, after the text. The scene stops when scrolled
+  away, stands still under "reduce motion", and falls back to a picture without WebGL.
+- Dashboard: cards, and the number of expenses, daily average and top category.
+
 ## Phase 5 deliverables
 
 - Questions in the chat, typed or spoken ("how much on food last month?", "biggest expenses last
