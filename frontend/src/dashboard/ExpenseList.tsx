@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import CategoryIcon from '../components/CategoryIcon.tsx'
 import { api, type Expense } from '../lib/api.ts'
 import { capitalize, dayLabel, money, monthEnd, monthLabel } from '../lib/format.ts'
+import { leanToPointer } from '../lib/motion.ts'
 import { useSession } from '../lib/session.tsx'
 import { useLoad } from '../lib/useLoad.ts'
 import CategoryOptions from './CategoryOptions.tsx'
@@ -49,7 +50,7 @@ export default function ExpenseList({ month, today, category, search, onFilter, 
 
   const pages = data ? Math.ceil(data.total / data.size) : 0
   return (
-    <section className="card" aria-labelledby="expenses">
+    <section className="card lit flat" aria-labelledby="expenses" {...leanToPointer}>
       <h2 id="expenses">Expenses</h2>
       <div className="filters">
         <SearchBox key={month} value={search} onChange={(q) => onFilter({ q })} />
@@ -108,10 +109,10 @@ export default function ExpenseList({ month, today, category, search, onFilter, 
             </tr>
           </thead>
           <tbody>
-            {data.items.map((e) => {
+            {data.items.map((e, i) => {
               const name = capitalize(e.merchant ?? 'Expense')
               return (
-                <tr key={e.id}>
+                <tr key={e.id} style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}>
                   <td className="cell-date">{dayLabel(e.date)}</td>
                   <td className="cell-what">
                     <div className="what">
