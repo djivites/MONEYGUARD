@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import com.moneyguard.agents.SplitAgent.Bill;
 import com.moneyguard.agents.SplitAgent.LlmSplit;
-import com.moneyguard.agents.SplitAgent.LlmSplit.Person;
+import com.moneyguard.agents.SplitAgent.LlmSplit.Part;
 import com.moneyguard.agents.SplitAgent.Settle;
 import com.moneyguard.agents.SplitAgent.Unclear;
 
@@ -21,8 +21,7 @@ class SplitAgentTest {
 
 	@Test
 	void aSplitBillKeepsEachFriendOnceAndTheirStatedParts() {
-		var answer = shared(900.0, "me", List.of(new Person("rahul", 700.0), new Person("Rahul", null),
-				new Person("me", null), new Person("Priya", null)), 200.0);
+		var answer = shared(900.0, "me", List.of("Rahul", "me", "Priya"), List.of(new Part("rahul", 700.0)), 200.0);
 
 		Bill bill = (Bill) SplitAgent.check(answer, "dinner 900, my part 200, rahul 700, priya", TODAY, CATEGORIES);
 
@@ -36,7 +35,7 @@ class SplitAgentTest {
 
 	@Test
 	void anAmountThatIsNotInTheMessageLowersConfidence() {
-		Bill bill = (Bill) SplitAgent.check(shared(1300.0, "me", List.of(new Person("Rahul", null)), null),
+		Bill bill = (Bill) SplitAgent.check(shared(1300.0, "me", List.of("Rahul"), List.of(), null),
 				"lunch 1200 split with Rahul", TODAY, CATEGORIES);
 
 		assertThat(bill.confidence()).isLessThan(0.8);
@@ -45,7 +44,7 @@ class SplitAgentTest {
 
 	@Test
 	void aFriendWhoPaidIsKeptAsThePayer() {
-		Bill bill = (Bill) SplitAgent.check(shared(80.0, "Rahul", List.of(), null), "Rahul paid auto 80 for me", TODAY,
+		Bill bill = (Bill) SplitAgent.check(shared(80.0, "Rahul", List.of(), List.of(), null), "Rahul paid auto 80 for me", TODAY,
 				CATEGORIES);
 
 		assertThat(bill.paidBy()).isEqualTo("Rahul");
@@ -54,7 +53,7 @@ class SplitAgentTest {
 
 	@Test
 	void aBillWithNobodyElseIsNotASplit() {
-		assertThat(SplitAgent.check(shared(250.0, "me", List.of(), null), "lunch 250 split", TODAY, CATEGORIES))
+		assertThat(SplitAgent.check(shared(250.0, "me", List.of(), List.of(), null), "lunch 250 split", TODAY, CATEGORIES))
 			.isInstanceOf(Unclear.class);
 	}
 
@@ -70,7 +69,7 @@ class SplitAgentTest {
 
 	@Test
 	void payingBackKnowsWhoPaidWhom() {
-		var answer = new LlmSplit("SETTLE", 200.0, null, null, null, null, "Priya", null, null, null, null, "Priya", 0.9);
+		var answer = new LlmSplit("SETTLE", 200.0, null, null, null, null, "Priya", null, null, null, null, null, "Priya", 0.9);
 
 		Settle settle = (Settle) SplitAgent.check(answer, "Priya gave me back 200", TODAY, CATEGORIES);
 
@@ -81,14 +80,14 @@ class SplitAgentTest {
 
 	@Test
 	void notAboutFriendsIsSaidSo() {
-		var answer = new LlmSplit("OTHER", 300.0, "lunch", null, null, null, null, null, null, null, null, null, 0.9);
+		var answer = new LlmSplit("OTHER", 300.0, "lunch", null, null, null, null, null, null, null, null, null, null, 0.9);
 
 		assertThat(((Unclear) SplitAgent.check(answer, "lunch with Rahul 300", TODAY, CATEGORIES)).notAboutFriends())
 			.isTrue();
 	}
 
-	private static LlmSplit shared(Double amount, String paidBy, List<Person> people, Double myPart) {
-		return new LlmSplit("SHARED", amount, "dinner", null, null, "eating out", paidBy, people, true, myPart, null, null,
+	private static LlmSplit shared(Double amount, String paidBy, List<String> people, List<Part> parts, Double myPart) {
+		return new LlmSplit("SHARED", amount, "dinner", null, null, "eating out", paidBy, people, parts, true, myPart, null, null,
 				0.95);
 	}
 }

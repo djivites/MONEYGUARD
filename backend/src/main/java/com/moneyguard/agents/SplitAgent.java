@@ -61,9 +61,11 @@ public class SplitAgent {
 			- category: the best fitting category name from this list, or null:
 			%s
 			- paidBy: "me" if the user paid, otherwise the friend's name exactly as written.
-			- people: the friends (not the user) who had a part of the bill, by name. Include the
-			  friend who paid only if they also had a part ("Rahul paid lunch for all of us" includes
-			  Rahul). With amount only when the message gives that friend's own part.
+			- people: the names of every friend (not the user) who had a part of the bill, as a list of
+			  names: ["Rahul", "Priya", "Sam"]. Include the friend who paid only if they also had a
+			  part ("Rahul paid lunch for all of us" includes Rahul). Empty only when no friend shares.
+			- parts: only the friends whose own part the message states, with that amount:
+			  [{"name": "Rahul", "amount": 400}]. Usually empty.
 			- meIncluded: false only when the user had no part ("I paid for Sam's ticket").
 			- myPart: the user's own part when the message states it, else null.
 			- headcount: the number of people sharing, the user included, when said as a number
@@ -73,10 +75,11 @@ public class SplitAgent {
 			- confidence: 0 to 1, how sure you are of who paid, the amount and who shared.""";
 
 	public record LlmSplit(String kind, Double amount, String merchant, String date, String paymentMode,
-			String category, String paidBy, List<Person> people, Boolean meIncluded, Double myPart, Integer headcount,
+			String category, String paidBy, List<String> people, List<Part> parts, Boolean meIncluded, Double myPart, Integer headcount,
 			String friend, Double confidence) {
 
-		public record Person(String name, Double amount) {
+		/** A friend's own part, when the message states it. */
+		public record Part(String name, Double amount) {
 		}
 	}
 
@@ -149,7 +152,7 @@ public class SplitAgent {
 		double confidence = confidence(a.confidence());
 		String friend = name(a.friend());
 		if (friend == null && a.people() != null && a.people().size() == 1) {
-			friend = name(a.people().getFirst().name());
+			friend = name(a.people().getFirst());
 		}
 		if (friend == null) {
 			friend = isMe(a.paidBy()) ? null : name(a.paidBy());
@@ -188,23 +191,28 @@ public class SplitAgent {
 			confidence = Math.min(confidence, 0.4);
 		}
 
-		// One part per friend; a friend named twice keeps the stated part.
-		Map<String, BigDecimal> people = new LinkedHashMap<>();
+		// One part per friend, in the order named; a stated part wins over an equal one.
+		List<LlmSplit.Part> named = new ArrayList<>();
 		if (a.people() != null) {
-			for (LlmSplit.Person p : a.people()) {
-				String friend = p == null ? null : name(p.name());
-				if (friend == null) {
-					continue;
-				}
-				BigDecimal part = rupees(p.amount());
-				if (part != null && !ExtractionAgent.amountAppearsIn(part, text)) {
-					issues.add("part not found in message");
-					confidence = Math.min(confidence, 0.5);
-				}
-				String key = people.keySet().stream().filter(friend::equalsIgnoreCase).findFirst().orElse(friend);
-				if (part != null || !people.containsKey(key)) {
-					people.put(key, part); // null: an equal part
-				}
+			a.people().forEach(n -> named.add(new LlmSplit.Part(n, null)));
+		}
+		if (a.parts() != null) {
+			named.addAll(a.parts());
+		}
+		Map<String, BigDecimal> people = new LinkedHashMap<>();
+		for (LlmSplit.Part p : named) {
+			String friend = p == null ? null : name(p.name());
+			if (friend == null) {
+				continue;
+			}
+			BigDecimal part = rupees(p.amount());
+			if (part != null && !ExtractionAgent.amountAppearsIn(part, text)) {
+				issues.add("part not found in message");
+				confidence = Math.min(confidence, 0.5);
+			}
+			String key = people.keySet().stream().filter(friend::equalsIgnoreCase).findFirst().orElse(friend);
+			if (part != null || !people.containsKey(key)) {
+				people.put(key, part); // null: an equal part
 			}
 		}
 		List<SplitMath.Part> friends = people.entrySet().stream()

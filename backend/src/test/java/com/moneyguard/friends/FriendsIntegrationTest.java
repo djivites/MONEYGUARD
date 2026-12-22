@@ -23,7 +23,6 @@ import com.moneyguard.IntegrationTest;
 import com.moneyguard.agents.ExtractionAgent.LlmResult;
 import com.moneyguard.agents.ExtractionAgent.LlmResult.Item;
 import com.moneyguard.agents.SplitAgent.LlmSplit;
-import com.moneyguard.agents.SplitAgent.LlmSplit.Person;
 import com.moneyguard.auth.SessionCookie;
 import com.moneyguard.auth.SessionTokens;
 import com.moneyguard.common.IdentifierHasher;
@@ -82,7 +81,7 @@ class FriendsIntegrationTest {
 		assertThat(saved.getNote()).isEqualTo("Split ₹1,200 with Rahul, Priya and Sam");
 		assertThat(balances()).containsExactly("Rahul=300.00", "Priya=300.00", "Sam=300.00");
 
-		answer(new LlmSplit("BALANCE", null, null, null, null, null, null, null, null, null, null, null, 0.9));
+		answer(new LlmSplit("BALANCE", null, null, null, null, null, null, null, null, null, null, null, null, 0.9));
 		ingest.ingest(Messages.text(chat, "who owes me?"));
 		assertThat(channel.last().text()).isEqualTo("""
 				🤝 Friends:
@@ -104,7 +103,7 @@ class FriendsIntegrationTest {
 
 	@Test
 	void aFriendPayingForTheUserIsTheirSpendingAndADebtThatCanBePaidBack() {
-		answer(new LlmSplit("SHARED", 80.0, "auto", null, null, "Transport", "Rahul", List.of(), true, null, null, null,
+		answer(new LlmSplit("SHARED", 80.0, "auto", null, null, "Transport", "Rahul", List.of(), List.of(), true, null, null, null,
 				0.95));
 		ingest.ingest(Messages.text(chat, "Rahul paid auto 80 for me"));
 
@@ -114,7 +113,7 @@ class FriendsIntegrationTest {
 		assertThat(saved.getNote()).isEqualTo("Paid by Rahul");
 
 		// "Rahul" is now a friend, so this is not a payment to a shop called Rahul.
-		answer(new LlmSplit("SETTLE", 80.0, null, null, null, null, "me", null, null, null, null, "Rahul", 0.95));
+		answer(new LlmSplit("SETTLE", 80.0, null, null, null, null, "me", null, null, null, null, null, "Rahul", 0.95));
 		ingest.ingest(Messages.text(chat, "paid Rahul 80"));
 
 		assertThat(channel.last().text()).isEqualTo("🤝 Noted: You paid Rahul ₹80. You and Rahul are even.");
@@ -126,7 +125,7 @@ class FriendsIntegrationTest {
 
 	@Test
 	void payingForAFriendAloneIsNotTheUsersSpending() {
-		answer(new LlmSplit("SHARED", 500.0, "movie ticket", null, null, null, "me", List.of(new Person("Sam", null)),
+		answer(new LlmSplit("SHARED", 500.0, "movie ticket", null, null, null, "me", List.of("Sam"), List.of(),
 				false, null, null, null, 0.95));
 		ingest.ingest(Messages.text(chat, "I paid 500 for Sam's movie ticket, he owes me"));
 
@@ -138,7 +137,7 @@ class FriendsIntegrationTest {
 
 	@Test
 	void aDoubtfulSplitSavesNothing() {
-		answer(new LlmSplit("SHARED", 1200.0, "lunch", null, null, null, "me", List.of(new Person("Rahul", null)), true,
+		answer(new LlmSplit("SHARED", 1200.0, "lunch", null, null, null, "me", List.of("Rahul"), List.of(), true,
 				null, null, null, 0.5));
 		ingest.ingest(Messages.text(chat, "lunch 1200 split with Rahul"));
 
@@ -150,7 +149,7 @@ class FriendsIntegrationTest {
 	@Test
 	void anOrdinaryExpenseThatNamesAFriendIsStillLogged() {
 		splitLunch();
-		answer(new LlmSplit("OTHER", 300.0, "dinner", null, null, null, null, null, null, null, null, null, 0.9));
+		answer(new LlmSplit("OTHER", 300.0, "dinner", null, null, null, null, null, null, null, null, null, null, 0.9));
 		llm.answer(LlmResult.class, new LlmResult(List.of(new Item(300.0, null, "dinner", null, null, null, 0.95))));
 
 		ingest.ingest(Messages.text(chat, "dinner with Rahul 300"));
@@ -182,7 +181,7 @@ class FriendsIntegrationTest {
 
 	private void splitLunch() {
 		answer(new LlmSplit("SHARED", 1200.0, "lunch", null, "UPI", "Eating out", "me",
-				List.of(new Person("Rahul", null), new Person("Priya", null), new Person("Sam", null)), true, null, null,
+				List.of("Rahul", "Priya", "Sam"), List.of(), true, null, null,
 				null, 0.95));
 		ingest.ingest(Messages.text(chat, "lunch 1200 split with Rahul, Priya and Sam, I paid upi"));
 	}
