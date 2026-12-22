@@ -12,6 +12,7 @@ import com.moneyguard.agents.SplitAgent;
 import com.moneyguard.agents.SplitAgent.Balances;
 import com.moneyguard.agents.SplitAgent.Bill;
 import com.moneyguard.agents.SplitAgent.Settle;
+import com.moneyguard.friends.SplitMath;
 import com.moneyguard.users.User;
 import com.moneyguard.users.UserRepository;
 
@@ -57,5 +58,32 @@ class SplitLiveTest {
 		assertThat(back.byMe()).isTrue();
 
 		assertThat(agent.read(user, 5, "who owes me?", ZONE)).isInstanceOf(Balances.class);
+	}
+
+	/** Three Groq requests: what the buttons under "How was Kevin part of this?" add to the message. */
+	@Test
+	void theAnswerToHowAFriendWasPartOfItIsUnderstood() {
+		UUID user = users.save(new User()).getId();
+		String text = "i paid 60 for cab to kevin";
+
+		var read = agent.read(user, 1,
+				text + "\n(I paid the whole bill and it was shared equally between me and Kevin)", ZONE);
+		assertThat(read).isInstanceOf(Bill.class);
+		Bill shared = (Bill) read;
+		assertThat(shared.paidBy()).isNull();
+		assertThat(shared.friends()).extracting(SplitMath.Part::friend).containsExactly("Kevin");
+
+		var paid = agent.read(user, 2, text + "\n(Kevin paid the whole amount, and it was all my own expense)", ZONE);
+		assertThat(paid).isInstanceOf(Bill.class);
+		Bill theyPaid = (Bill) paid;
+		assertThat(theyPaid.paidBy()).isEqualTo("Kevin");
+
+		var settled = agent.read(user, 3,
+				text + "\n(I paid Kevin back; this settles up, it is not a new bill)", ZONE);
+		assertThat(settled).isInstanceOf(Settle.class);
+		Settle back = (Settle) settled;
+		assertThat(back.friend()).isEqualTo("Kevin");
+		assertThat(back.byMe()).isTrue();
+		assertThat(back.amount()).isEqualByComparingTo("60");
 	}
 }

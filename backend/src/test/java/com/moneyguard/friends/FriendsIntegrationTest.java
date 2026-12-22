@@ -176,15 +176,40 @@ class FriendsIntegrationTest {
 	}
 
 	@Test
-	void anOrdinaryExpenseThatNamesAFriendIsStillLogged() {
+	void whenItIsUnclearHowAFriendWasPartOfItTheBotAsksAndJustMineIsAnOrdinaryExpense() {
 		splitLunch();
 		answer(new LlmSplit("OTHER", 300.0, "dinner", null, null, null, null, null, null, null, null, null, null, 0.9));
 		llm.answer(LlmResult.class, new LlmResult(List.of(new Item(300.0, null, "dinner", null, null, null, 0.95))));
 
 		ingest.ingest(Messages.text(chat, "dinner with Rahul 300"));
 
+		RecordingChannel.Sent question = channel.last();
+		assertThat(question.text()).isEqualTo("🤔 How was Rahul part of this? Nothing is saved yet.");
+		assertThat(question.buttonTitles())
+			.containsExactly("👤 Just mine", "🤝 I paid, we shared", "🙋 Rahul paid for me", "💸 I paid Rahul back");
+		assertThat(transactions.countByUser_Id(userId())).isEqualTo(1);
+
+		ingest.ingest(Messages.tap(chat, question.buttonIds().getFirst(), question.ref()));
+
 		assertThat(channel.last().text()).startsWith("✅ Saved ₹300 · Dinner");
+		assertThat(transactions.countByUser_Id(userId())).isEqualTo(2);
 		assertThat(balances()).containsExactly("Rahul=300.00", "Priya=300.00", "Sam=300.00");
+	}
+
+	@Test
+	void theAnswerToTheQuestionIsReadWithTheMessage() {
+		splitLunch();
+		llm.answer(LlmSplit.class, (java.util.function.Function<String, LlmSplit>) text -> text.contains("back")
+				? new LlmSplit("SETTLE", 100.0, null, null, null, null, "me", null, null, null, null, null, "Rahul", 0.95)
+				: new LlmSplit("OTHER", 100.0, null, null, null, null, null, null, null, null, null, null, null, 0.6));
+
+		ingest.ingest(Messages.text(chat, "gave 100 to rahul for cab"));
+		RecordingChannel.Sent question = channel.last();
+		ingest.ingest(Messages.tap(chat, question.buttonIds().getLast(), question.ref()));
+
+		assertThat(channel.last().text()).startsWith("🤝 Noted: You paid Rahul ₹100");
+		assertThat(llm.calls.getLast().user()).contains("gave 100 to rahul for cab").contains("I paid Rahul back");
+		assertThat(balances()).first().isEqualTo("Rahul=400.00");
 	}
 
 	@Test

@@ -111,7 +111,15 @@ public class ConversationService implements MessageHandler {
 
 		switch (message.type()) {
 			case TEXT -> handleText(context, user);
-			case BUTTON_REPLY -> buttons.handle(context, user);
+			case BUTTON_REPLY -> {
+				String data = message.button().data();
+				if (data != null && data.startsWith(ButtonIds.FRIEND_QUESTION + ":")) {
+					answerFriendQuestion(context, user, data.substring(2));
+				}
+				else {
+					buttons.handle(context, user);
+				}
+			}
 			case VOICE -> handleVoice(context, user);
 			case IMAGE -> handlePhoto(context, user);
 			case UNSUPPORTED -> channel.send(chat, Replies.HELP);
@@ -169,9 +177,8 @@ public class ConversationService implements MessageHandler {
 		Route route = router.route(user.getId(), context.messageId(), context.message().text(),
 				friends.names(user.getId()));
 		Intent intent = route.intent();
-		if (friends.waiting(user.getId()) && (intent == Intent.OTHER || intent == Intent.CORRECTION
-				|| intent == Intent.EXPENSE)) {
-			intent = Intent.SPLIT; // an answer to "who paid?"; an ordinary expense still ends up saved below
+		if (friends.waiting(user.getId()) && (intent == Intent.OTHER || intent == Intent.CORRECTION)) {
+			intent = Intent.SPLIT; // "I paid" answers "who paid?"; a new expense such as "coffee 50" stays one
 		}
 		switch (intent) {
 			case EXPENSE -> logExpenses(context, user, heard);
@@ -222,6 +229,26 @@ public class ConversationService implements MessageHandler {
 							new ReplyButton(ButtonIds.DELETE_NO, "Keep my data"))));
 			default -> channel.send(chat, Replies.HELP);
 		}
+	}
+
+	/** A tap on "How was Kevin part of this?": the waiting message, read again with the answer. */
+	private void answerFriendQuestion(Context context, User user, String choice) {
+		IncomingMessage.ButtonPress press = context.message().button();
+		String chat = context.message().senderId();
+		channel.acknowledge(press.interactionId(), null);
+		Optional<String> kept = friends.takeKept(user.getId());
+		if (kept.isEmpty()) {
+			channel.edit(chat, press.messageRef(), "⌛ That question has expired. Send the expense again.", List.of());
+			return;
+		}
+		channel.edit(chat, press.messageRef(), FriendsChat.chosen(choice), List.of());
+		Context asText = new Context(context.messageId(), context.userId(), context.message().withText(kept.get()));
+		if (FriendsChat.ASK_MINE.equals(choice)) {
+			logExpenses(asText, user, "");
+			return;
+		}
+		friends.answerHow(asText, user, kept.get(), choice).ifPresentOrElse(
+				a -> channel.send(chat, a.text(), a.buttons()), () -> channel.send(chat, Replies.NOT_UNDERSTOOD));
 	}
 
 	private void logExpenses(Context context, User user, String heard) {

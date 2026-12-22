@@ -16,6 +16,8 @@ final class ButtonIds {
 	static final String PICK_PARENT = "p";
 	static final String SET_CATEGORY = "t";
 	static final String DELETE_DATA = "dd";
+	/** "How was Kevin part of this?": {@code k:<choice>}; the message itself waits in {@link SplitFollowUp}. */
+	static final String FRIEND_QUESTION = "k";
 	static final String DELETE_YES = "dd:yes";
 	static final String DELETE_NO = "dd:no";
 

@@ -43,6 +43,9 @@ public class SplitAgent {
 			You read one chat message sent to an expense tracker in India about money shared with
 			friends. It may be English, Hindi or Hinglish. Today is %s (%s). "I", "me", "mujhe",
 			"mere liye" mean the user. Never calculate or divide anything; copy amounts as written.
+			A last line in brackets is the user's own answer to "how was your friend part of this?". It
+			is always right: where it and the message disagree (who paid, or whether it was paying
+			back), follow the brackets, and take only the amount and what it was for from the message.
 
 			kind:
 			- SHARED: a bill or purchase someone paid and others had a part of ("lunch 1200 split

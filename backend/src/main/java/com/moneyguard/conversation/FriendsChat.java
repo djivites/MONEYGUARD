@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
 
@@ -57,6 +58,13 @@ class FriendsChat {
 	/** After an unsure answer: the message is kept for {@link SplitFollowUp#TTL}, so a short reply is enough. */
 	static final String FOLLOW_UP = "Reply with what's missing, like \"I paid\" or \"Rahul paid\", or send it all again.";
 
+	static final String ASK_MINE = "m";
+	static final String ASK_SHARED = "s";
+	static final String ASK_THEY_PAID = "f";
+	static final String ASK_PAID_BACK = "b";
+
+	private static final Pattern HAS_DIGIT = Pattern.compile("\\d");
+
 	static final String NO_FRIENDS = "🤝 Nobody owes anything yet. Try \"lunch 1200 split with Rahul and Priya\".";
 
 	private final SplitAgent agent;
@@ -92,12 +100,86 @@ class FriendsChat {
 		if (unsure(request)) {
 			followUps.remember(userId, read);
 		}
-		return Optional.ofNullable(switch (request) {
+		if (request instanceof Unclear u && u.notAboutFriends()) {
+			// A friend is named, but the model can't say how they were part of it: ask, don't guess.
+			return HAS_DIGIT.matcher(read).find() ? Optional.of(askHow(userId, read)) : Optional.empty();
+		}
+		return Optional.of(answer(context, user, request, today));
+	}
+
+	/**
+	 * The user's tap on {@link #askHow}: the kept message is read again with their answer, so the
+	 * model only has to find the amounts. Empty when the question has expired. "Just mine" is not
+	 * handled here: it is an ordinary expense.
+	 */
+	Optional<Answer> answerHow(Context context, User user, String kept, String choice) {
+		ZoneId zone = ConversationService.zoneOf(user);
+		String who = namedFriend(user.getId(), kept).orElse("my friend");
+		String hint = switch (choice) {
+			case ASK_SHARED -> "I paid the whole bill and it was shared equally between me and " + who;
+			case ASK_THEY_PAID -> who + " paid the whole amount, and it was all my own expense";
+			case ASK_PAID_BACK -> "I paid " + who + " back; this settles up, it is not a new bill";
+			default -> null;
+		};
+		if (hint == null) {
+			return Optional.empty();
+		}
+		String read = kept + "\n(" + hint + ")";
+		Request request = agent.read(user.getId(), context.messageId(), read, zone);
+		if (unsure(request) || request instanceof Unclear) {
+			followUps.remember(user.getId(), kept);
+		}
+		if (request instanceof Unclear u && u.notAboutFriends()) {
+			return Optional.of(Answer.of("🤔 I still couldn't read it. Nothing is saved.\n" + FOLLOW_UP));
+		}
+		return Optional.of(answer(context, user, request, LocalDate.now(zone)));
+	}
+
+	/** The kept message, for a tap on {@link #askHow}; it is then forgotten. */
+	Optional<String> takeKept(UUID userId) {
+		return followUps.take(userId);
+	}
+
+	/** What the button the user tapped said, to leave in place of the question. */
+	static String chosen(String choice) {
+		return switch (choice) {
+			case ASK_MINE -> "👤 Just mine";
+			case ASK_SHARED -> "🤝 I paid, we shared";
+			case ASK_THEY_PAID -> "🙋 They paid for me";
+			case ASK_PAID_BACK -> "💸 I paid them back";
+			default -> "";
+		};
+	}
+
+	private Answer answer(Context context, User user, Request request, LocalDate today) {
+		return switch (request) {
 			case Bill bill -> bill(context, user, bill, today);
 			case Settle settle -> settle(user, settle);
 			case Balances b -> Answer.of(balances(user.getId(), b.friend()));
-			case Unclear u -> u.notAboutFriends() ? null : Answer.of(HOW_TO + "\n\nOr just reply with what's missing.");
-		});
+			case Unclear u -> Answer.of(HOW_TO + "\n\nOr just reply with what's missing.");
+		};
+	}
+
+	/** "How was Kevin part of this?" with one button per way. The message is kept for the tap. */
+	private Answer askHow(UUID userId, String text) {
+		followUps.remember(userId, text);
+		Optional<String> who = namedFriend(userId, text);
+		String name = who.orElse("your friend");
+		String button = ButtonIds.FRIEND_QUESTION + ":";
+		return new Answer("🤔 How was " + name + " part of this? Nothing is saved yet.", List.of(
+				List.of(new ReplyButton(button + ASK_MINE, "👤 Just mine"),
+						new ReplyButton(button + ASK_SHARED, "🤝 I paid, we shared")),
+				List.of(new ReplyButton(button + ASK_THEY_PAID, "🙋 " + who.orElse("They") + " paid for me"),
+						new ReplyButton(button + ASK_PAID_BACK, "💸 I paid " + who.orElse("them") + " back"))));
+	}
+
+	/** The first friend in the list whose first name the message uses as a word. */
+	private Optional<String> namedFriend(UUID userId, String text) {
+		String lower = text.toLowerCase(java.util.Locale.ROOT);
+		return names(userId).stream()
+			.filter(n -> Pattern.compile("(?<![\\p{L}])" + Pattern.quote(n.split(" ")[0].toLowerCase(java.util.Locale.ROOT))
+					+ "(?![\\p{L}])").matcher(lower).find())
+			.findFirst();
 	}
 
 	/** Whether a message about friends is waiting for the rest of it. */
