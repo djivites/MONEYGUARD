@@ -39,6 +39,8 @@ final class Replies {
 			Commands: "login" opens your dashboard, "summary" shows your last 7 days, "undo" removes your last entry, \
 			"delete my data" erases everything.""";
 
+	static final String ALREADY_ON_WEBSITE = "🔑 You're already logged in here. To open the website on another device, send \"login\" to the bot on Telegram.";
+
 	static final String TOO_MANY_CODES = "You've asked for several codes already. Please try again in 15 minutes.";
 
 	static String loginCode(String code, long minutes, String dashboardUrl) {
