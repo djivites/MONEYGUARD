@@ -17,9 +17,10 @@ and is tagged (`v0.1`, `v0.2`, ...).
 | 3 | `phase-3-voice-notes` | Speech-to-text (compare Sarvam, Google, Whisper) | FR-4 | Voice amounts confirmed correctly, reply < 20 s |
 | 4 | `phase-4-receipt-photos` | Vision extraction for bills and UPI screenshots | FR-3 | 80% of receipts need no edit |
 | 5 | `phase-5-chat-insights` | Spending Q&A via safe tools, weekly summary, budgets | FR-11, 12 | Answers match SQL totals |
-| 6 | `phase-6-launch` | Production Telegram bot, deploy to Render, rate limits, privacy page | — | Pilot users logging daily |
-| 7 | `phase-7-smart-features` | Subscriptions, unusual spend, CSV/PDF export, reminders | FR-16, 17, 18 | — |
-| 8 | `phase-8-auto-capture` | Bank statements, email/Gmail, Account Aggregator, family sharing | FR-19, 20 | No duplicates with chat entries |
+| 6 | `phase-6-split-with-friends` | Shared bills and paybacks with friends, in both chats and on the dashboard | — | Only the user's share counts as spending; balances add up |
+| 7 | `phase-7-launch` | Production Telegram bot, deploy to Render, rate limits, privacy page | — | Pilot users logging daily |
+| 8 | `phase-8-smart-features` | Subscriptions, unusual spend, CSV/PDF export, reminders | FR-16, 17, 18 | — |
+| 9 | `phase-9-auto-capture` | Bank statements, email/Gmail, Account Aggregator, family sharing | FR-19, 20 | No duplicates with chat entries |
 
 ## Phase 0 deliverables
 
@@ -74,7 +75,7 @@ and is tagged (`v0.1`, `v0.2`, ...).
 - Website: month by month total and trend, spending by category, and the expense list with
   search, filter, edit and delete. Works on phones and in dark mode, and reloads its data when
   the tab is opened again.
-- For Phase 6: the website and the API must share one address (a Render rewrite of `/api`), or
+- For Phase 7: the website and the API must share one address (a Render rewrite of `/api`), or
   the login cookie will not be sent. Behind Render's proxy, set
   `server.forward-headers-strategy` so login limits count real visitor addresses.
 
@@ -129,10 +130,10 @@ and is tagged (`v0.1`, `v0.2`, ...).
 - Accuracy check: `ReceiptAccuracyLiveTest` with the photos in
   `backend/src/test/resources/eval/receipts/`. On 2026-12-19, 16 of 16 bills needed no edit and
   none of the 4 other photos was taken for an expense.
-- For Phase 6: check Google's terms for the free Gemini plan before inviting users. Photos cannot
+- For Phase 7: check Google's terms for the free Gemini plan before inviting users. Photos cannot
   be masked, and free-plan content may be used to improve Google's products.
 
-## Website redesign (before Phase 6, branch `ui-redesign`)
+## Website redesign (before Phase 6 split with friends, branch `ui-redesign`)
 
 - One dark look for every page: theme colors and shared styles in `frontend/src/index.css`
   (Tailwind CSS 4), Outfit as the typeface, served from our own site.
@@ -149,7 +150,7 @@ and is tagged (`v0.1`, `v0.2`, ...).
 - Dashboard: cards, an icon for each category, the number of expenses, daily average and top
   category, and this month's budgets (`GET /api/budgets`; they are still changed only in chat).
 
-## Website chat (before Phase 6, branch `website-chat`)
+## Website chat (before Phase 6 split with friends, branch `website-chat`)
 
 - The dashboard has the same bot as Telegram: a chat button opens it (also "Log an expense" in the
   header and `/dashboard?chat=1`). Text, voice notes recorded in the browser, photos of bills, and
@@ -192,6 +193,29 @@ and is tagged (`v0.1`, `v0.2`, ...).
   Hinglish. On 2026-12-20, 20 of 22 were understood. One miss is fixed in code (a shop name was
   also limited to a category nobody mentioned) and was not measured again; the other used all time
   instead of this month.
+
+## Phase 6 deliverables (split with friends)
+
+- In either chat: "lunch 1200 split with Rahul, Priya and Sam", "dinner 900, my part 200, Rahul
+  400, Priya the rest", "Rahul paid auto 80 for me", "I paid 500 for Sam's ticket", "paid Rahul
+  80", "Priya gave me back 200", "who owes me?", "settle with Rahul". Hinglish words such as udhaar,
+  hisaab and "mere liye" work too.
+- Only the user's own share is saved as an expense, with a note such as "Split ₹1,200 with Rahul,
+  Priya and Sam" or "Paid by Rahul". Paying for friends alone, and paying back, is not spending.
+- Friends are just names, kept privately for one user (`friends`, encrypted). What each one owes is
+  a list of lines (`friend_entries`): positive means the friend owes the user. A line made with an
+  expense is removed with it (Undo in chat, or delete on the website).
+- Bills are divided equally unless parts are given; `SplitMath` works in paise and gives leftover
+  paise one by one, the user first. Parts that do not add up are refused with a plain reason.
+- `RouterAgent` sends a message to `SplitAgent` on words such as split, owe, settle, udhaar, a
+  friend paying ("Rahul paid …"), or the name of a friend already in the list. If the model says it
+  is not about friends after all ("dinner with Rahul 300"), it is logged as an ordinary expense.
+  Every reading is checked (amounts must be in the message, names must look like names) and
+  doubtful ones are not saved. One Groq request each.
+- Website: a Friends card on the dashboard with each balance in words, the last ten lines, and a
+  Settle dialog with the amount filled in (`GET /api/friends`, `POST /api/friends/{id}/payments`).
+- Not yet: renaming or merging friends; editing a shared expense's amount on the website does not
+  change what friends owe for it.
 
 ## Rules that hold in every phase
 
