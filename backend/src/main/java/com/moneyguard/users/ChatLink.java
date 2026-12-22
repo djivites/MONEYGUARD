@@ -23,7 +23,10 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-/** Links a Telegram chat to a user, created on their first message (FR-8). */
+/**
+ * Links a chat to a user: a Telegram chat, created on its first message (FR-8), or the website
+ * chat of a user who logged in.
+ */
 @Entity
 @Table(name = "chat_links",
 		uniqueConstraints = @UniqueConstraint(name = "uq_chat_links_channel_hash",
@@ -43,7 +46,7 @@ public class ChatLink {
 	@Column(nullable = false, length = 20)
 	private ChannelType channel;
 
-	/** HMAC-SHA256 hex of the Telegram chat id, for lookups. */
+	/** HMAC-SHA256 hex of the chat id, for lookups. */
 	@Column(nullable = false, length = 64)
 	private String externalIdHash;
 

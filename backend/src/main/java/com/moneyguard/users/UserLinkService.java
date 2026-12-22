@@ -1,6 +1,7 @@
 package com.moneyguard.users;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,26 @@ public class UserLinkService {
 		String hash = hasher.hash(chatId);
 		return links.findByChannelAndExternalIdHash(channel, hash)
 			.orElseGet(() -> create(channel, hash, chatId, name, languageCode));
+	}
+
+	/**
+	 * Links the website chat to a user who is already logged in, so its messages reach the same
+	 * account as their Telegram chat instead of starting a new one.
+	 */
+	public ChatLink linkWebsite(UUID userId, String chatId) {
+		String hash = hasher.hash(chatId);
+		return links.findByChannelAndExternalIdHash(ChannelType.WEB, hash).orElseGet(() -> {
+			try {
+				return newTransaction.execute(status -> {
+					ChatLink link = new ChatLink(users.getReferenceById(userId), ChannelType.WEB, hash, chatId);
+					link.setVerifiedAt(Instant.now()); // the login session proves who this is
+					return links.save(link);
+				});
+			}
+			catch (DataIntegrityViolationException e) {
+				return links.findByChannelAndExternalIdHash(ChannelType.WEB, hash).orElseThrow(() -> e);
+			}
+		});
 	}
 
 	private ChatLink create(ChannelType channel, String hash, String chatId, String name, String languageCode) {
