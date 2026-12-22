@@ -47,10 +47,14 @@ public class SplitAgent {
 			kind:
 			- SHARED: a bill or purchase someone paid and others had a part of ("lunch 1200 split
 			  with Rahul and Priya", "Rahul paid auto 80 for me", "I paid 500 for Sam's ticket").
+			  The user is logging their own spending, so "<friend> paid X for <something>" without
+			  saying for whom means the friend paid for the user: SHARED, paidBy the friend, people
+			  empty ("Kevin paid 30 for cab", "Rahul ne 200 diye lunch ke").
 			- SETTLE: money paid back to settle up, not a new purchase ("paid Rahul 300",
 			  "Priya gave me back 200", "settled with Sam").
 			- BALANCE: asks who owes whom ("who owes me?", "how much do I owe Rahul?").
-			- OTHER: anything else.
+			- OTHER: anything else, including the user's own spending with a friend along ("lunch
+			  with Rahul 300", "I paid 250 for lunch").
 
 			Fields:
 			- amount: the whole bill (SHARED) or the money paid back (SETTLE), as a number in rupees;

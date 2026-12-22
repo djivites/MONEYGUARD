@@ -16,7 +16,7 @@ import com.moneyguard.users.User;
 import com.moneyguard.users.UserRepository;
 
 /**
- * The real model reads the examples the bot gives. Five Groq requests. A fake model once hid
+ * The real model reads the examples the bot gives. Seven Groq requests. A fake model once hid
  * that friends without a stated part came back as an empty list.
  */
 @LiveTest
@@ -45,6 +45,12 @@ class SplitLiveTest {
 		Bill auto = (Bill) agent.read(user, 3, "Rahul paid auto 80 for me", ZONE);
 		assertThat(auto.paidBy()).isEqualTo("Rahul");
 		assertThat(auto.total()).isEqualByComparingTo("80");
+
+		Bill cab = (Bill) agent.read(user, 6, "kevin paid 30 for cab", ZONE);
+		assertThat(cab.paidBy()).isEqualTo("Kevin");
+		assertThat(cab.meIncluded()).isTrue();
+
+		assertThat(((SplitAgent.Unclear) agent.read(user, 7, "lunch with Rahul 300", ZONE)).notAboutFriends()).isTrue();
 
 		Settle back = (Settle) agent.read(user, 4, "paid Rahul 300", ZONE);
 		assertThat(back.friend()).isEqualTo("Rahul");
