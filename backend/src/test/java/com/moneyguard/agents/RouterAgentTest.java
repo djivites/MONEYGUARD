@@ -47,6 +47,7 @@ class RouterAgentTest {
 			"lunch 200 not dinner                 | EXPENSE",
 			"lunch 1200 split with Rahul and Priya | SPLIT",
 			"Rahul paid auto 80 for me            | SPLIT",
+			"Rahul ne 200 diye lunch ke           | SPLIT",
 			"rahul paid 80 for auto               | SPLIT",
 			"how much do I owe Rahul?             | SPLIT",
 			"who owes me?                         | SPLIT",

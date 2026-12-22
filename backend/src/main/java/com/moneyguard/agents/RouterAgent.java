@@ -47,7 +47,7 @@ public class RouterAgent {
 			+ "|\\bhumare liye\\b|\\bwho owes\\b|\\bways\\b).*");
 	/** "Rahul paid 80 for auto": someone other than the user paid. */
 	private static final Pattern FRIEND_PAID = Pattern.compile(
-			"^(?!(i|maine|main|mai|we|hum|humne|my|me)\\b)\\p{L}+ (paid|covered|ne (diya|diye|pay kiya|paise diye))\\b.*");
+			"^(?!(i|maine|main|mai|we|hum|humne|my|me)\\b)\\p{L}+ (paid|covered|ne\\b.*\\b(diya|diye|pay kiya|paise diye|bhara|bhare))\\b.*");
 	private static final Pattern BUDGET = Pattern.compile(".*(\\b(budgets?)\\b|बजट).*");
 	private static final Pattern CORRECTION = Pattern.compile(
 			"^(no|nope|nahi|wrong|galat|actually|change|correct|edit|not)\\b.*");
