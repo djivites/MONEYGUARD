@@ -91,6 +91,8 @@ public class SarvamSpeechToText implements SpeechToText {
 		String extension = switch (audio.mimeType()) {
 			case "audio/mpeg" -> "mp3";
 			case "audio/mp4" -> "m4a";
+			case "audio/webm" -> "webm"; // recorded in a web browser
+			case "audio/wav", "audio/x-wav" -> "wav";
 			default -> "ogg";
 		};
 		HttpHeaders headers = new HttpHeaders();

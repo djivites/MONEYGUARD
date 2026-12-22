@@ -1,6 +1,7 @@
 # MoneyGuard build plan
 
-Decisions (2026-12-16): chat channel is **Telegram only** (the PRD's WhatsApp channel is dropped);
+Decisions (2026-12-16): chat channel is **Telegram only** (the PRD's WhatsApp channel is dropped;
+since 2026-12-22 the website has the same bot as a chat for logged-in users);
 AI is **Groq** for text agents and **Gemini** for receipt photos; **Sarvam** for voice notes
 (chosen in Phase 3 over Gemini and Groq Whisper).
 
@@ -148,6 +149,28 @@ and is tagged (`v0.1`, `v0.2`, ...).
 - Dashboard: cards, an icon for each category, the number of expenses, daily average and top
   category, and this month's budgets (`GET /api/budgets`; they are still changed only in chat).
 
+## Website chat (before Phase 6, branch `website-chat`)
+
+- The dashboard has the same bot as Telegram: a chat button opens it (also "Log an expense" in the
+  header and `/dashboard?chat=1`). Text, voice notes recorded in the browser, photos of bills, and
+  the buttons under each answer all work, for the logged-in user only. On phones it fills the screen.
+- Messages go through the same `MessageIngestService` as Telegram (stored encrypted, retried, every
+  agent decision audited), as channel `WEB`, linked to the user's existing account by
+  `UserLinkService.linkWebsite`. No second account is ever made.
+- `RoutingMessagingChannel` is the one channel the agents talk to: replies to `web:<user id>` go to
+  `WebChat`, everything else to Telegram (or the console). A question asked in one chat and answered
+  in the other is never edited across.
+- The website's lines are kept encrypted in `web_chat_messages` for 30 days, so the chat window can
+  show them; they go with the account on "delete my data". Uploads wait in Redis, encrypted, for at
+  most an hour; short notes such as "Saved" for 30 seconds.
+- API: `GET /api/chat` (the last 60 lines, whether an answer is on its way, and a note), `POST
+  /api/chat/messages`, `/api/chat/photos`, `/api/chat/voice`, `/api/chat/taps`. 20 messages per
+  5 minutes per user. Photos are shrunk to 1600 px in the browser; voice notes are WebM (Chrome,
+  Firefox) or MP4 (Safari), up to 30 seconds. Sarvam read a WebM recording correctly on 2026-12-22.
+- The page asks for news every 0.9 s while an answer is on its way, otherwise every 6 s, and only
+  while the chat is open. When an answer arrives, the totals, budgets and list reload.
+- "login" in the website chat answers that you are already logged in.
+
 ## Phase 5 deliverables
 
 - Questions in the chat, typed or spoken ("how much on food last month?", "biggest expenses last
@@ -172,7 +195,9 @@ and is tagged (`v0.1`, `v0.2`, ...).
 
 ## Rules that hold in every phase
 
-- The schema lives in the JPA entities; no hand-written DDL or seed SQL.
+- The schema lives in the JPA entities; no hand-written DDL or seed SQL. One exception:
+  `EnumColumnChecks` rebuilds an enum column's list of allowed values from the Java enum, because
+  `ddl-auto: update` never widens that list (needed when `WEB` was added to the chat channels).
 
 - The LLM never calculates totals and never writes SQL; totals come from SQL queries.
 - PII in text is masked before any LLM call (photos and recordings cannot be); every agent decision is written to `audit_log`.

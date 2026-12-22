@@ -9,10 +9,12 @@ public class FakeSpeech implements SpeechToText {
 
 	public String hears = "";
 	public int calls;
+	public String mimeType;
 
 	@Override
 	public Transcript transcribe(MediaFile audio) {
 		calls++;
+		mimeType = audio.mimeType();
 		if (hears == null) {
 			throw new SpeechException("down");
 		}

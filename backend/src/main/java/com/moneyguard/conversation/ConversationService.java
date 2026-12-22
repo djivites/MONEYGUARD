@@ -32,6 +32,7 @@ import com.moneyguard.transactions.ExpenseService;
 import com.moneyguard.transactions.ExpenseView;
 import com.moneyguard.users.User;
 import com.moneyguard.users.UserRepository;
+import com.moneyguard.webchat.WebChat;
 
 /**
  * Talks to the user. A text message goes router → extraction → categorizer; a confident result
@@ -179,9 +180,10 @@ public class ConversationService implements MessageHandler {
 					.map(v -> Replies.removed(v.amount(), v.currency(), v.merchant()))
 					.orElse(Replies.NOTHING_TO_UNDO));
 			}
-			case "login" -> channel.send(chat, loginCodes.issue(user.getId())
-				.map(code -> Replies.loginCode(code, LoginCodeService.VALID_FOR.toMinutes(), auth.dashboardUrl()))
-				.orElse(Replies.TOO_MANY_CODES));
+			case "login" -> channel.send(chat, WebChat.isWeb(chat) ? Replies.ALREADY_ON_WEBSITE
+					: loginCodes.issue(user.getId())
+						.map(code -> Replies.loginCode(code, LoginCodeService.VALID_FOR.toMinutes(), auth.dashboardUrl()))
+						.orElse(Replies.TOO_MANY_CODES));
 			case "summary" -> channel.send(chat, weekly.write(user.getId(), today(user).minusDays(6), today(user))
 				.orElse(Replies.NOTHING_THIS_WEEK));
 			case "weekly_on", "weekly_off" -> {

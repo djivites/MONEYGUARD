@@ -70,6 +70,29 @@ export interface Summary {
   otherCurrencies: { currency: string; total: number; count: number }[]
 }
 
+export interface ChatButton {
+  id: string
+  title: string
+}
+
+export interface ChatLine {
+  id: number
+  fromBot: boolean
+  text: string
+  /** Rows of buttons under MoneyGuard's line; empty once they have been used. */
+  buttons: ChatButton[][]
+  at: string
+}
+
+export interface ChatHistory {
+  /** Oldest first. */
+  lines: ChatLine[]
+  /** MoneyGuard is still working on something the user sent. */
+  waiting: boolean
+  /** A short note such as "Saved", given once. */
+  note: string | null
+}
+
 export interface ExpenseQuery {
   from: string
   to: string
@@ -94,8 +117,9 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
     res = await fetch(`${API_BASE}${path}`, {
       method,
       signal,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      // A form (a photo or a recording) sets its own type, with the boundary between its parts.
+      headers: body === undefined || body instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
     })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
@@ -124,4 +148,19 @@ export const api = {
   },
   saveExpense: (id: string, edit: ExpenseEdit) => request<Expense>('PUT', `/api/expenses/${id}`, edit),
   deleteExpense: (id: string) => request<void>('DELETE', `/api/expenses/${id}`),
+  chat: (signal?: AbortSignal) => request<ChatHistory>('GET', '/api/chat', undefined, signal),
+  say: (text: string) => request<ChatHistory>('POST', '/api/chat/messages', { text }),
+  tap: (lineId: number, buttonId: string) => request<ChatHistory>('POST', '/api/chat/taps', { lineId, buttonId }),
+  sendPhoto: (photo: Blob, caption?: string) => {
+    const form = new FormData()
+    form.append('file', photo, photo.type === 'image/jpeg' ? 'photo.jpg' : 'photo')
+    if (caption) form.append('caption', caption)
+    return request<ChatHistory>('POST', '/api/chat/photos', form)
+  },
+  sendVoice: (recording: Blob, seconds: number) => {
+    const form = new FormData()
+    form.append('file', recording, 'voice')
+    form.append('seconds', String(seconds))
+    return request<ChatHistory>('POST', '/api/chat/voice', form)
+  },
 }

@@ -15,11 +15,13 @@ interface Props {
   category: string
   search: string
   onFilter: (changes: Record<string, string>) => void
+  /** Goes up when something else (the chat) may have changed the expenses. */
+  version: number
   /** Called after an edit or delete, so the totals can catch up. */
   onChanged: () => void
 }
 
-export default function ExpenseList({ month, today, category, search, onFilter, onChanged }: Props) {
+export default function ExpenseList({ month, today, category, search, onFilter, version, onChanged }: Props) {
   const { signedOut } = useSession()
   const filter = `${month}|${category}|${search}`
   const [paging, setPaging] = useState({ filter, page: 0 })
@@ -28,7 +30,7 @@ export default function ExpenseList({ month, today, category, search, onFilter, 
 
   const categories = useLoad('categories', api.categories, signedOut)
   const { data, error, loading, reload } = useLoad(
-    `${filter}|${page}`,
+    `${filter}|${page}|${version}`,
     (signal) =>
       api.expenses({ from: `${month}-01`, to: monthEnd(month), categoryId: category, q: search, page }, signal),
     signedOut,

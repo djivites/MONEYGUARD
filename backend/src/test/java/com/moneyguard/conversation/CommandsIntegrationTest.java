@@ -91,7 +91,7 @@ class CommandsIntegrationTest {
 
 		assertThat(channel.edited.getLast().text()).isEqualTo(Replies.DELETED);
 		for (String table : List.of("users", "chat_links", "transactions", "messages", "audit_log",
-				"user_overrides", "budgets", "insights")) {
+				"user_overrides", "budgets", "insights", "web_chat_messages")) {
 			String column = table.equals("users") ? "id" : "user_id";
 			assertThat(jdbc.queryForObject("select count(*) from " + table + " where " + column + " = ?",
 					Long.class, user)).as(table).isZero();

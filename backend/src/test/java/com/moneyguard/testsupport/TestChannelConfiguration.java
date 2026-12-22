@@ -3,13 +3,16 @@ package com.moneyguard.testsupport;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 
 /** Test doubles for the outside world: chat channel, LLM and Redis-backed drafts. */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestChannelConfiguration {
 
+	/** Not primary: replies still pass through the routing channel, which sends the website's to its chat. */
 	@Bean
-	@Primary
+	@Order(Ordered.HIGHEST_PRECEDENCE)
 	RecordingChannel recordingChannel() {
 		return new RecordingChannel();
 	}
@@ -30,6 +33,12 @@ public class TestChannelConfiguration {
 	@Primary
 	InMemoryAuthStores inMemoryAuthStores() {
 		return new InMemoryAuthStores();
+	}
+
+	@Bean
+	@Primary
+	InMemoryWebChatScratch inMemoryWebChatScratch() {
+		return new InMemoryWebChatScratch();
 	}
 
 	@Bean
