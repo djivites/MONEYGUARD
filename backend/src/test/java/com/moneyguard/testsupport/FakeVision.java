@@ -13,11 +13,13 @@ public class FakeVision implements VisionReader {
 	public Object sees;
 	public boolean down;
 	public String request;
+	public MediaFile photo;
 
 	@Override
 	public <T> Optional<T> read(MediaFile photo, String instructions, String request, Map<String, Object> schema,
 			Class<T> type) {
 		this.request = request;
+		this.photo = photo;
 		if (down) {
 			throw new LlmException("down");
 		}
