@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react'
-import { TelegramLogoIcon } from '@phosphor-icons/react'
-import { Link, Navigate, Route, Routes } from 'react-router-dom'
-import { botLink } from './lib/bot.ts'
+import { ChatCircleDotsIcon } from '@phosphor-icons/react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useSession } from './lib/session.tsx'
 import Home from './pages/Home.tsx'
 import Login from './pages/Login.tsx'
@@ -13,6 +12,8 @@ const Dashboard = lazy(() => import('./dashboard/Dashboard.tsx'))
 export default function App() {
   const { state, logout } = useSession()
   const loggedIn = state.status === 'in'
+  const navigate = useNavigate()
+  const location = useLocation()
 
   return (
     <>
@@ -24,12 +25,22 @@ export default function App() {
           </Link>
           {loggedIn && (
             <nav className="header-actions" aria-label="Account">
-              <a className="button" href={botLink()} target="_blank" rel="noreferrer" aria-label="Log an expense">
-                <TelegramLogoIcon weight="fill" aria-hidden="true" />
+              <button
+                type="button"
+                className="button"
+                aria-label="Log an expense"
+                onClick={() => {
+                  // Opens the chat on the dashboard, keeping the month and filters already chosen.
+                  const params = new URLSearchParams(location.pathname === '/dashboard' ? location.search : '')
+                  params.set('chat', '1')
+                  navigate(`/dashboard?${params}`)
+                }}
+              >
+                <ChatCircleDotsIcon weight="fill" aria-hidden="true" />
                 <span>
                   Log<span className="wide-only"> an expense</span>
                 </span>
-              </a>
+              </button>
               <button type="button" className="link-button" onClick={() => logout().catch(() => {})}>
                 Log out
               </button>

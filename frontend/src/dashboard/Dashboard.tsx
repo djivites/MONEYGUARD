@@ -1,3 +1,6 @@
+import { lazy, Suspense, useCallback, useState } from 'react'
+import { ChatCircleDotsIcon } from '@phosphor-icons/react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import FlipCoin from '../components/FlipCoin.tsx'
 import { api, type Me } from '../lib/api.ts'
@@ -11,6 +14,8 @@ import CategoryBars from './CategoryBars.tsx'
 import ExpenseList from './ExpenseList.tsx'
 import TrendChart from './TrendChart.tsx'
 
+const ChatPanel = lazy(() => import('../chat/ChatPanel.tsx'))
+
 export default function Dashboard({ me }: { me: Me }) {
   const { signedOut } = useSession()
   const [params, setParams] = useSearchParams()
@@ -23,6 +28,15 @@ export default function Dashboard({ me }: { me: Me }) {
   const data = summary.data
   const total = useCountUp(data?.total ?? 0)
   const budgets = useLoad('budgets', api.budgets, signedOut)
+  const [version, setVersion] = useState(0)
+  const chatOpen = params.get('chat') === '1'
+  const { reload: reloadSummary } = summary
+  const { reload: reloadBudgets } = budgets
+  const refresh = useCallback(() => {
+    reloadSummary()
+    reloadBudgets()
+    setVersion((v) => v + 1)
+  }, [reloadSummary, reloadBudgets])
 
   function update(changes: Record<string, string>) {
     setParams((old) => {
@@ -35,6 +49,15 @@ export default function Dashboard({ me }: { me: Me }) {
     })
   }
   const showMonth = (to: string) => update({ month: to === thisMonth ? '' : to })
+  const closeChat = useCallback(() => {
+    setParams((old) => {
+      const next = new URLSearchParams(old)
+      next.delete('chat')
+      return next
+    })
+    // Back to where the user was, so keyboard users don't lose their place.
+    requestAnimationFrame(() => document.getElementById('chat-launcher')?.focus())
+  }, [setParams])
 
   return (
     <div className="dashboard">
@@ -150,6 +173,7 @@ export default function Dashboard({ me }: { me: Me }) {
           today={me.today}
           category={category}
           search={params.get('q') ?? ''}
+          version={version}
           onFilter={update}
           onChanged={() => {
             summary.reload()
@@ -157,6 +181,20 @@ export default function Dashboard({ me }: { me: Me }) {
           }}
         />
       </div>
+      {/* Outside the dashboard's own layer, so the chat can cover the site header on phones. */}
+      {createPortal(
+        chatOpen ? (
+          <Suspense fallback={null}>
+            <ChatPanel onClose={closeChat} onActivity={refresh} />
+          </Suspense>
+        ) : (
+          <button id="chat-launcher" type="button" className="chat-launcher" onClick={() => update({ chat: '1' })}>
+            <ChatCircleDotsIcon weight="fill" aria-hidden="true" />
+            <span>Chat</span>
+          </button>
+        ),
+        document.body,
+      )}
     </div>
   )
 }
