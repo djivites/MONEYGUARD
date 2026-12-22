@@ -1,5 +1,7 @@
 package com.moneyguard.agents;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -34,6 +36,18 @@ public class RouterAgent {
 
 	private static final Pattern GREETING = Pattern.compile(
 			"^(hi+|hello|hey|hii+|namaste|namaskar|good (morning|afternoon|evening)|thanks|thank you|ok|okay)[!. ]*$");
+	/**
+	 * Money between friends. Checked before questions, so "how much do I owe Rahul?" is about friends.
+	 * "with" alone is not enough: "lunch with mom 300" is an ordinary expense.
+	 */
+	private static final Pattern SPLIT = Pattern.compile(".*(\\b(split|splitting|shared|owes?|owed|owing|lent|lend|"
+			+ "borrowed|settle|settled|settling|udhaar|udhar|udhari|baant|baanta|baanto|hisaab|hisab)\\b"
+			+ "|\\bpaid (me|us|back|for (me|us|everyone|all|both|him|her|them))\\b|\\bfor (me|us)\\b"
+			+ "|\\b(gave|returned|sent) (me|back)\\b|\\bpaid \\p{L}+ back\\b|\\bmere liye\\b|\\bhamare liye\\b"
+			+ "|\\bhumare liye\\b|\\bwho owes\\b|\\bways\\b).*");
+	/** "Rahul paid 80 for auto": someone other than the user paid. */
+	private static final Pattern FRIEND_PAID = Pattern.compile(
+			"^(?!(i|maine|main|mai|we|hum|humne|my|me)\\b)\\p{L}+ (paid|covered|ne (diya|diye|pay kiya|paise diye))\\b.*");
 	private static final Pattern BUDGET = Pattern.compile(".*(\\b(budgets?)\\b|बजट).*");
 	private static final Pattern CORRECTION = Pattern.compile(
 			"^(no|nope|nahi|wrong|galat|actually|change|correct|edit|not)\\b.*");
@@ -52,6 +66,8 @@ public class RouterAgent {
 			English, Hindi or Hinglish. Choose one intent:
 			- EXPENSE: the user reports money they spent (amounts may be words, e.g. "do sau", "fifty").
 			- QUESTION: the user asks about their spending.
+			- SPLIT: money shared with friends: a split bill, a friend paying for the user, paying
+			  someone back, or who owes whom.
 			- CORRECTION: the user fixes a previously logged expense.
 			- GREETING: hello, thanks or small talk.
 			- OTHER: anything else.
@@ -69,7 +85,15 @@ public class RouterAgent {
 	}
 
 	public Route route(UUID userId, long messageId, String text) {
-		Route route = byRules(text);
+		return route(userId, messageId, text, List.of());
+	}
+
+	/**
+	 * @param friends names of the user's friends: a message that names one ("paid Rahul 300") is
+	 *                about friends, which the words alone could not tell from paying a shop
+	 */
+	public Route route(UUID userId, long messageId, String text, Collection<String> friends) {
+		Route route = byRules(text, friends);
 		if (route == null) {
 			route = byLlm(text);
 		}
@@ -79,6 +103,10 @@ public class RouterAgent {
 
 	/** Returns null when the rules cannot tell. */
 	static Route byRules(String text) {
+		return byRules(text, List.of());
+	}
+
+	static Route byRules(String text, Collection<String> friends) {
 		String t = text == null ? "" : text.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
 		if (t.isEmpty()) {
 			return Route.rule(Intent.OTHER);
@@ -89,6 +117,9 @@ public class RouterAgent {
 		}
 		if (GREETING.matcher(t).matches()) {
 			return Route.rule(Intent.GREETING);
+		}
+		if (SPLIT.matcher(t).matches() || FRIEND_PAID.matcher(t).matches() || namesFriend(t, friends)) {
+			return Route.rule(Intent.SPLIT);
 		}
 		if (BUDGET.matcher(t).matches()) {
 			return Route.rule(Intent.BUDGET);
@@ -104,6 +135,17 @@ public class RouterAgent {
 			return Route.rule(Intent.EXPENSE);
 		}
 		return null;
+	}
+
+	/** True when a whole word of the message is the first name of one of the friends. */
+	static boolean namesFriend(String text, Collection<String> friends) {
+		if (friends.isEmpty()) {
+			return false;
+		}
+		List<String> words = List.of(text.split("[^\\p{L}\\p{M}]+"));
+		return friends.stream()
+			.map(f -> f.trim().toLowerCase(Locale.ROOT).split("\\s+")[0])
+			.anyMatch(words::contains);
 	}
 
 	private Route byLlm(String text) {
