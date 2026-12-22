@@ -62,6 +62,7 @@ class FriendsChat {
 	static final String ASK_SHARED = "s";
 	static final String ASK_THEY_PAID = "f";
 	static final String ASK_PAID_BACK = "b";
+	static final String ASK_FOR_THEM = "o";
 
 	private static final Pattern HAS_DIGIT = Pattern.compile("\\d");
 
@@ -102,7 +103,7 @@ class FriendsChat {
 		}
 		if (request instanceof Unclear u && u.notAboutFriends()) {
 			// A friend is named, but the model can't say how they were part of it: ask, don't guess.
-			return HAS_DIGIT.matcher(read).find() ? Optional.of(askHow(userId, read)) : Optional.empty();
+			return HAS_DIGIT.matcher(read).find() ? Optional.of(askHow(userId, read, null)) : Optional.empty();
 		}
 		return Optional.of(answer(context, user, request, today));
 	}
@@ -119,6 +120,7 @@ class FriendsChat {
 			case ASK_SHARED -> "I paid the whole bill and it was shared equally between me and " + who;
 			case ASK_THEY_PAID -> who + " paid the whole amount, and it was all my own expense";
 			case ASK_PAID_BACK -> "I paid " + who + " back; this settles up, it is not a new bill";
+			case ASK_FOR_THEM -> "I paid the whole amount and it was all for " + who + "; I had no part of it";
 			default -> null;
 		};
 		if (hint == null) {
@@ -147,6 +149,7 @@ class FriendsChat {
 			case ASK_SHARED -> "🤝 I paid, we shared";
 			case ASK_THEY_PAID -> "🙋 They paid for me";
 			case ASK_PAID_BACK -> "💸 I paid them back";
+			case ASK_FOR_THEM -> "🎁 I paid for them";
 			default -> "";
 		};
 	}
@@ -160,17 +163,23 @@ class FriendsChat {
 		};
 	}
 
-	/** "How was Kevin part of this?" with one button per way. The message is kept for the tap. */
-	private Answer askHow(UUID userId, String text) {
+	/**
+	 * "How was Kevin part of this?" with one button per way. The message is kept for the tap.
+	 *
+	 * @param person who the message mentions, when it is not a friend in the list yet ("mom"), or null
+	 */
+	Answer askHow(UUID userId, String text, String person) {
 		followUps.remember(userId, text);
-		Optional<String> who = namedFriend(userId, text);
+		Optional<String> who = namedFriend(userId, text)
+			.or(() -> Optional.ofNullable(person).map(p -> Character.toUpperCase(p.charAt(0)) + p.substring(1)));
 		String name = who.orElse("your friend");
 		String button = ButtonIds.FRIEND_QUESTION + ":";
 		return new Answer("🤔 How was " + name + " part of this? Nothing is saved yet.", List.of(
 				List.of(new ReplyButton(button + ASK_MINE, "👤 Just mine"),
 						new ReplyButton(button + ASK_SHARED, "🤝 I paid, we shared")),
-				List.of(new ReplyButton(button + ASK_THEY_PAID, "🙋 " + who.orElse("They") + " paid for me"),
-						new ReplyButton(button + ASK_PAID_BACK, "💸 I paid " + who.orElse("them") + " back"))));
+				List.of(new ReplyButton(button + ASK_FOR_THEM, "🎁 I paid for " + who.orElse("them")),
+						new ReplyButton(button + ASK_THEY_PAID, "🙋 " + who.orElse("They") + " paid for me")),
+				List.of(new ReplyButton(button + ASK_PAID_BACK, "💸 I paid " + who.orElse("them") + " back"))));
 	}
 
 	/** The first friend in the list whose first name the message uses as a word. */

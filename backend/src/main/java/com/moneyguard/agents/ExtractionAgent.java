@@ -55,9 +55,18 @@ public class ExtractionAgent {
 			  ("Amazon Prime", "YouTube Premium") are Subscriptions. Categories (top-level: sub-categories):
 			%s
 			- confidence: 0 to 1, how sure you are of the amount and merchant together.
-			If the message contains no expense, return an empty list.""";
+			If the message contains no expense, return an empty list.
 
-	public record LlmResult(List<Item> expenses) {
+			person: when the message names another person or a relation ("Ankit", "mom", "bhai", "my
+			friend", "roommate", "colleague") who was with the user, paid, shared, or was paid for or
+			to, that name or relation as written; otherwise null. Not shops, apps, drivers or the user.""";
+
+	/** @param person another person or relation the message mentions, or null */
+	public record LlmResult(List<Item> expenses, String person) {
+
+		public LlmResult(List<Item> expenses) {
+			this(expenses, null);
+		}
 
 		public record Item(Double amount, String currency, String merchant, String date, String paymentMode,
 				String category, Double confidence) {
@@ -74,7 +83,15 @@ public class ExtractionAgent {
 		this.categories = categories;
 	}
 
+	/** What a message says: its expenses, and someone else it mentions (who may have paid or shared). */
+	public record Reading(List<ExtractedExpense> expenses, String person) {
+	}
+
 	public List<ExtractedExpense> extract(UUID userId, long messageId, String text, ZoneId zone) {
+		return read(userId, messageId, text, zone).expenses();
+	}
+
+	public Reading read(UUID userId, long messageId, String text, ZoneId zone) {
 		LocalDate today = LocalDate.now(zone);
 		List<Category> all = categories.findAllByOrderByIdAsc();
 		List<String> categoryNames = all.stream().map(Category::getName).toList();
@@ -85,7 +102,23 @@ public class ExtractionAgent {
 
 		double overall = expenses.stream().mapToDouble(ExtractedExpense::confidence).min().orElse(0);
 		audit.record(userId, AGENT, "message:" + messageId, expenses, overall);
-		return expenses;
+		return new Reading(expenses, person(result == null ? null : result.person(), text));
+	}
+
+	/** Someone the message really mentions, in at most a few words; never the user. */
+	static String person(String raw, String text) {
+		if (raw == null) {
+			return null;
+		}
+		String p = raw.trim().replaceAll("\\s+", " ").replaceFirst("(?i)^(my|mera|meri|mere) ", "");
+		String lower = p.toLowerCase(java.util.Locale.ROOT);
+		if (p.isEmpty() || p.length() > 40 || !p.matches("[\\p{L}\\p{M}][\\p{L}\\p{M} .'-]*")
+				|| java.util.Set.of("me", "i", "myself", "self", "mujhe", "main", "null", "none").contains(lower)) {
+			return null;
+		}
+		// Only what is in the message: the last word is enough ("my friend" for "my friend's").
+		String[] words = lower.split(" ");
+		return text.toLowerCase(java.util.Locale.ROOT).contains(words[words.length - 1]) ? p : null;
 	}
 
 	/** "Food: Groceries, Eating out, ..." one top-level category per line, in seeding order. */

@@ -186,7 +186,8 @@ class FriendsIntegrationTest {
 		RecordingChannel.Sent question = channel.last();
 		assertThat(question.text()).isEqualTo("🤔 How was Rahul part of this? Nothing is saved yet.");
 		assertThat(question.buttonTitles())
-			.containsExactly("👤 Just mine", "🤝 I paid, we shared", "🙋 Rahul paid for me", "💸 I paid Rahul back");
+			.containsExactly("👤 Just mine", "🤝 I paid, we shared", "🎁 I paid for Rahul", "🙋 Rahul paid for me",
+					"💸 I paid Rahul back");
 		assertThat(transactions.countByUser_Id(userId())).isEqualTo(1);
 
 		ingest.ingest(Messages.tap(chat, question.buttonIds().getFirst(), question.ref()));
@@ -194,6 +195,33 @@ class FriendsIntegrationTest {
 		assertThat(channel.last().text()).startsWith("✅ Saved ₹300 · Dinner");
 		assertThat(transactions.countByUser_Id(userId())).isEqualTo(2);
 		assertThat(balances()).containsExactly("Rahul=300.00", "Priya=300.00", "Sam=300.00");
+	}
+
+	@Test
+	void anExpenseThatMentionsSomeoneNewAsksFirst() {
+		llm.answer(LlmResult.class,
+				new LlmResult(List.of(new Item(400.0, null, "lunch", null, null, null, 0.95)), "roommate"));
+
+		ingest.ingest(Messages.text(chat, "lunch with my roommate 400"));
+
+		RecordingChannel.Sent question = channel.last();
+		assertThat(question.text()).isEqualTo("🤔 How was Roommate part of this? Nothing is saved yet.");
+		assertThat(question.buttonTitles()).contains("🎁 I paid for Roommate");
+		assertThat(transactions.countByUser_Id(userId())).isZero();
+
+		ingest.ingest(Messages.tap(chat, question.buttonIds().getFirst(), question.ref()));
+
+		assertThat(channel.last().text()).startsWith("✅ Saved ₹400 · Lunch");
+		assertThat(transactions.countByUser_Id(userId())).isEqualTo(1);
+	}
+
+	@Test
+	void anExpenseWithNobodyElseIsSavedAtOnce() {
+		llm.answer(LlmResult.class, new LlmResult(List.of(new Item(250.0, null, "lunch", null, null, null, 0.95))));
+
+		ingest.ingest(Messages.text(chat, "lunch 250"));
+
+		assertThat(channel.last().text()).startsWith("✅ Saved ₹250 · Lunch");
 	}
 
 	@Test

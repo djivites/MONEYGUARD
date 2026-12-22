@@ -244,7 +244,7 @@ public class ConversationService implements MessageHandler {
 		channel.edit(chat, press.messageRef(), FriendsChat.chosen(choice), List.of());
 		Context asText = new Context(context.messageId(), context.userId(), context.message().withText(kept.get()));
 		if (FriendsChat.ASK_MINE.equals(choice)) {
-			logExpenses(asText, user, "");
+			logExpenses(asText, user, "", false);
 			return;
 		}
 		friends.answerHow(asText, user, kept.get(), choice).ifPresentOrElse(
@@ -252,12 +252,26 @@ public class ConversationService implements MessageHandler {
 	}
 
 	private void logExpenses(Context context, User user, String heard) {
+		logExpenses(context, user, heard, true);
+	}
+
+	/**
+	 * @param askAboutPeople when the message mentions someone else ("dinner with Ankit 300"), ask how
+	 *                       they were part of it before saving; false once the user said "just mine"
+	 */
+	private void logExpenses(Context context, User user, String heard, boolean askAboutPeople) {
 		String chat = context.message().senderId();
 		ZoneId zone = zoneOf(user);
 		LocalDate today = LocalDate.now(zone);
 
-		List<ExtractedExpense> found = extraction.extract(user.getId(), context.messageId(),
+		ExtractionAgent.Reading reading = extraction.read(user.getId(), context.messageId(),
 				context.message().text(), zone);
+		List<ExtractedExpense> found = reading.expenses();
+		if (askAboutPeople && reading.person() != null && found.size() == 1 && found.getFirst().amount() != null) {
+			FriendsChat.Answer question = friends.askHow(user.getId(), context.message().text(), reading.person());
+			channel.send(chat, heard + question.text(), question.buttons());
+			return;
+		}
 		if (found.isEmpty()) {
 			channel.send(chat, heard + Replies.NOT_UNDERSTOOD);
 			return;
