@@ -70,6 +70,15 @@ export interface Summary {
   otherCurrencies: { currency: string; total: number; count: number }[]
 }
 
+export interface Friend {
+  id: number
+  name: string
+  /** Above zero: the friend owes the user. Below zero: the user owes the friend. */
+  balance: number
+  /** Newest first, up to ten. */
+  recent: { what: string; amount: number; date: string; kind: 'SPLIT' | 'SETTLEMENT' }[]
+}
+
 export interface ChatButton {
   id: string
   title: string
@@ -148,6 +157,9 @@ export const api = {
   },
   saveExpense: (id: string, edit: ExpenseEdit) => request<Expense>('PUT', `/api/expenses/${id}`, edit),
   deleteExpense: (id: string) => request<void>('DELETE', `/api/expenses/${id}`),
+  friends: (signal?: AbortSignal) => request<Friend[]>('GET', '/api/friends', undefined, signal),
+  /** Whoever owes pays; the server knows which way from the balance. */
+  payFriend: (id: number, amount: number) => request<Friend>('POST', `/api/friends/${id}/payments`, { amount }),
   chat: (signal?: AbortSignal) => request<ChatHistory>('GET', '/api/chat', undefined, signal),
   say: (text: string) => request<ChatHistory>('POST', '/api/chat/messages', { text }),
   tap: (lineId: number, buttonId: string) => request<ChatHistory>('POST', '/api/chat/taps', { lineId, buttonId }),
