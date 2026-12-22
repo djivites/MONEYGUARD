@@ -66,6 +66,14 @@ class FriendsChat {
 
 	private static final Pattern HAS_DIGIT = Pattern.compile("\\d");
 
+	/**
+	 * Words that say how a bill was shared. Without them ("coffee with Kevin 120") the message only
+	 * says who was there, so the bot asks instead of guessing an equal split.
+	 */
+	private static final Pattern SAYS_HOW = Pattern.compile("(?iu).*(\\b(split|share|shared|sharing|ways|each|half|"
+			+ "owes?|owed|baant\\p{L}*|aadha|for (me|us|him|her|them|everyone|all|both)|mere liye|hamare liye)\\b"
+			+ "|\\bmy (part|share)\\b|\\p{L}'s\\b).*", Pattern.DOTALL);
+
 	static final String NO_FRIENDS = "🤝 Nobody owes anything yet. Try \"lunch 1200 split with Rahul and Priya\".";
 
 	private final SplitAgent agent;
@@ -101,9 +109,20 @@ class FriendsChat {
 		if (unsure(request)) {
 			followUps.remember(userId, read);
 		}
-		if (request instanceof Unclear u && u.notAboutFriends()) {
+		if (request instanceof Unclear u && (u.notAboutFriends() || read.equals(text))) {
 			// A friend is named, but the model can't say how they were part of it: ask, don't guess.
-			return HAS_DIGIT.matcher(read).find() ? Optional.of(askHow(userId, read, null)) : Optional.empty();
+			if (HAS_DIGIT.matcher(read).find()) {
+				return Optional.of(askHow(userId, read, null));
+			}
+			if (u.notAboutFriends()) {
+				return Optional.empty();
+			}
+		}
+		if (read.equals(text) && request instanceof Bill b && b.paidBy() == null && !SAYS_HOW.matcher(text).matches()) {
+			// "coffee with Kevin 120": the user paid, but nothing says it was shared.
+			String who = b.friends().isEmpty() ? null
+					: names(b.friends().stream().map(SplitMath.Part::friend).toList());
+			return Optional.of(askHow(userId, read, who));
 		}
 		return Optional.of(answer(context, user, request, today));
 	}
@@ -115,24 +134,24 @@ class FriendsChat {
 	 */
 	Optional<Answer> answerHow(Context context, User user, String kept, String choice) {
 		ZoneId zone = ConversationService.zoneOf(user);
-		String who = namedFriend(user.getId(), kept).orElse("my friend");
-		String hint = switch (choice) {
-			case ASK_SHARED -> "I paid the whole bill and it was shared equally between me and " + who;
-			case ASK_THEY_PAID -> who + " paid the whole amount, and it was all my own expense";
-			case ASK_PAID_BACK -> "I paid " + who + " back; this settles up, it is not a new bill";
-			case ASK_FOR_THEM -> "I paid the whole amount and it was all for " + who + "; I had no part of it";
+		SplitAgent.Answered how = switch (choice) {
+			case ASK_SHARED -> SplitAgent.Answered.SHARED;
+			case ASK_FOR_THEM -> SplitAgent.Answered.FOR_THEM;
+			case ASK_THEY_PAID -> SplitAgent.Answered.THEY_PAID;
+			case ASK_PAID_BACK -> SplitAgent.Answered.PAID_BACK;
 			default -> null;
 		};
-		if (hint == null) {
+		if (how == null) {
 			return Optional.empty();
 		}
-		String read = kept + "\n(" + hint + ")";
-		Request request = agent.read(user.getId(), context.messageId(), read, zone);
-		if (unsure(request) || request instanceof Unclear) {
+		Request request = agent.read(user.getId(), context.messageId(), kept, zone, how,
+				namedFriends(user.getId(), kept));
+		if (request instanceof Unclear) {
 			followUps.remember(user.getId(), kept);
+			return Optional.of(Answer.of("🤔 I still couldn't read the amount. Nothing is saved.\n" + FOLLOW_UP));
 		}
-		if (request instanceof Unclear u && u.notAboutFriends()) {
-			return Optional.of(Answer.of("🤔 I still couldn't read it. Nothing is saved.\n" + FOLLOW_UP));
+		if (unsure(request)) {
+			followUps.remember(user.getId(), kept);
 		}
 		return Optional.of(answer(context, user, request, LocalDate.now(zone)));
 	}
@@ -170,11 +189,12 @@ class FriendsChat {
 	 */
 	Answer askHow(UUID userId, String text, String person) {
 		followUps.remember(userId, text);
-		Optional<String> who = namedFriend(userId, text)
-			.or(() -> Optional.ofNullable(person).map(p -> Character.toUpperCase(p.charAt(0)) + p.substring(1)));
+		Optional<String> who = Optional.ofNullable(person).map(p -> Character.toUpperCase(p.charAt(0)) + p.substring(1))
+			.or(() -> namedFriend(userId, text));
 		String name = who.orElse("your friend");
 		String button = ButtonIds.FRIEND_QUESTION + ":";
-		return new Answer("🤔 How was " + name + " part of this? Nothing is saved yet.", List.of(
+		String verb = name.contains(" and ") ? " were " : " was ";
+		return new Answer("🤔 How" + verb + name + " part of this? Nothing is saved yet.", List.of(
 				List.of(new ReplyButton(button + ASK_MINE, "👤 Just mine"),
 						new ReplyButton(button + ASK_SHARED, "🤝 I paid, we shared")),
 				List.of(new ReplyButton(button + ASK_FOR_THEM, "🎁 I paid for " + who.orElse("them")),
@@ -184,11 +204,16 @@ class FriendsChat {
 
 	/** The first friend in the list whose first name the message uses as a word. */
 	private Optional<String> namedFriend(UUID userId, String text) {
+		return namedFriends(userId, text).stream().findFirst();
+	}
+
+	/** Friends in the list whose first name the message uses as a word. */
+	private List<String> namedFriends(UUID userId, String text) {
 		String lower = text.toLowerCase(java.util.Locale.ROOT);
 		return names(userId).stream()
 			.filter(n -> Pattern.compile("(?<![\\p{L}])" + Pattern.quote(n.split(" ")[0].toLowerCase(java.util.Locale.ROOT))
 					+ "(?![\\p{L}])").matcher(lower).find())
-			.findFirst();
+			.toList();
 	}
 
 	/** Whether a message about friends is waiting for the rest of it. */

@@ -79,18 +79,14 @@ class FriendsTourLiveTest {
 		seen = channel.sent.size();
 
 		say("kevin paid 30 for cab");
-		say("Rahul ne 200 diye lunch ke");
-		say("I paid 400 for Kevin's ticket");
-		tapChoice("o");
-		say("dinner with Ankit 300");
+		say("coffee with Kevin 120");
 		tapChoice("s");
-		say("lunch with my roommate 400");
-		tapChoice("m");
-		say("paid 500 for mom's medicine");
-		tapChoice("o");
-		say("my friend paid 150 for my snacks");
+		say("i paid 60 for cab to kevin");
 		tapChoice("f");
-		say("lunch 250");
+		say("dinner 600 with Kevin and Priya");
+		tapChoice("s");
+		say("movie 900 split with Kevin and Priya");
+		say("pizza 1000 split 4 ways with Kevin");
 		say("who owes me?");
 
 		UUID user = links.findByChannelAndExternalIdHash(ChannelType.TELEGRAM, hasher.hash(chat)).orElseThrow()

@@ -216,6 +216,25 @@ class FriendsIntegrationTest {
 	}
 
 	@Test
+	void aBillThatOnlySaysWhoWasThereAsksBeforeSplitting() {
+		splitLunch();
+		llm.answer(LlmSplit.class, (java.util.function.Function<String, LlmSplit>) text ->
+				new LlmSplit("SHARED", 120.0, "coffee", null, null, null, "me", List.of("Rahul"), List.of(), true, null,
+						null, null, 0.95));
+
+		ingest.ingest(Messages.text(chat, "coffee with Rahul 120"));
+
+		RecordingChannel.Sent question = channel.last();
+		assertThat(question.text()).isEqualTo("🤔 How was Rahul part of this? Nothing is saved yet.");
+		assertThat(transactions.countByUser_Id(userId())).isEqualTo(1);
+
+		ingest.ingest(Messages.tap(chat, "k:s", question.ref()));
+
+		assertThat(channel.last().text()).startsWith("✅ Saved your share ₹60 · Coffee");
+		assertThat(balances()).first().isEqualTo("Rahul=360.00");
+	}
+
+	@Test
 	void anExpenseWithNobodyElseIsSavedAtOnce() {
 		llm.answer(LlmResult.class, new LlmResult(List.of(new Item(250.0, null, "lunch", null, null, null, 0.95))));
 
@@ -227,16 +246,15 @@ class FriendsIntegrationTest {
 	@Test
 	void theAnswerToTheQuestionIsReadWithTheMessage() {
 		splitLunch();
-		llm.answer(LlmSplit.class, (java.util.function.Function<String, LlmSplit>) text -> text.contains("back")
-				? new LlmSplit("SETTLE", 100.0, null, null, null, null, "me", null, null, null, null, null, "Rahul", 0.95)
-				: new LlmSplit("OTHER", 100.0, null, null, null, null, null, null, null, null, null, null, null, 0.6));
+		// The model never works it out; the tap decides that this was paying Rahul back.
+		answer(new LlmSplit("OTHER", 100.0, "cab", null, null, null, null, null, null, null, null, null, null, 0.6));
 
 		ingest.ingest(Messages.text(chat, "gave 100 to rahul for cab"));
 		RecordingChannel.Sent question = channel.last();
 		ingest.ingest(Messages.tap(chat, question.buttonIds().getLast(), question.ref()));
 
 		assertThat(channel.last().text()).startsWith("🤝 Noted: You paid Rahul ₹100");
-		assertThat(llm.calls.getLast().user()).contains("gave 100 to rahul for cab").contains("I paid Rahul back");
+		assertThat(llm.calls.getLast().user()).isEqualTo("gave 100 to rahul for cab");
 		assertThat(balances()).first().isEqualTo("Rahul=400.00");
 	}
 
