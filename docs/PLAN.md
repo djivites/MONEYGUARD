@@ -212,6 +212,18 @@ and is tagged (`v0.1`, `v0.2`, ...).
   is not about friends after all ("dinner with Rahul 300"), it is logged as an ordinary expense.
   Every reading is checked (amounts must be in the message, names must look like names) and
   doubtful ones are not saved. One Groq request each.
+- When it is unclear how someone was part of an expense, the bot asks instead of guessing: "How
+  was Kevin part of this?" with five buttons (just mine; I paid, we shared; I paid for Kevin; Kevin
+  paid for me; I paid Kevin back). Nothing is saved until the tap, and the tap decides who paid and
+  who shared; the model only reads the amount, the item and the names. It asks when the friends
+  agent can't tell, when a bill only says who was there ("coffee with Kevin 120"), and when an
+  ordinary expense mentions another person or relation ("dinner with Ankit 300", "mom's medicine";
+  the expense reader reports this in the same request).
+- After an unsure answer the message is kept encrypted in Redis for 10 minutes, so a short reply
+  ("I paid", "Rahul paid") is read together with it.
+- Checked with the real model: `SplitLiveTest` (the bot's examples and the button answers) and
+  `FriendsTourLiveTest`, which sends the examples through the whole bot and prints the replies. On
+  2026-12-22 the tour found and fixed four misreadings; it uses 10-25 Groq requests a run.
 - Website: a Friends card on the dashboard with each balance in words, the last ten lines, and a
   Settle dialog with the amount filled in (`GET /api/friends`, `POST /api/friends/{id}/payments`).
 - Not yet: renaming or merging friends; editing a shared expense's amount on the website does not
