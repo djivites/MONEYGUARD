@@ -1,0 +1,94 @@
+package com.moneyguard.agents;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import com.moneyguard.agents.SplitAgent.Bill;
+import com.moneyguard.agents.SplitAgent.LlmSplit;
+import com.moneyguard.agents.SplitAgent.LlmSplit.Person;
+import com.moneyguard.agents.SplitAgent.Settle;
+import com.moneyguard.agents.SplitAgent.Unclear;
+
+/** The checks on what the model read; the model itself is not called. */
+class SplitAgentTest {
+
+	private static final LocalDate TODAY = LocalDate.of(2026, 12, 22);
+	private static final List<String> CATEGORIES = List.of("Food", "Eating out", "Transport");
+
+	@Test
+	void aSplitBillKeepsEachFriendOnceAndTheirStatedParts() {
+		var answer = shared(900.0, "me", List.of(new Person("rahul", 700.0), new Person("Rahul", null),
+				new Person("me", null), new Person("Priya", null)), 200.0);
+
+		Bill bill = (Bill) SplitAgent.check(answer, "dinner 900, my part 200, rahul 700, priya", TODAY, CATEGORIES);
+
+		assertThat(bill.paidBy()).isNull();
+		assertThat(bill.friends()).extracting(p -> p.friend() + "=" + p.exact())
+			.containsExactly("Rahul=700.00", "Priya=null");
+		assertThat(bill.myPart()).isEqualByComparingTo("200");
+		assertThat(bill.categoryHint()).isEqualTo("Eating out");
+		assertThat(bill.confidence()).isEqualTo(0.95);
+	}
+
+	@Test
+	void anAmountThatIsNotInTheMessageLowersConfidence() {
+		Bill bill = (Bill) SplitAgent.check(shared(1300.0, "me", List.of(new Person("Rahul", null)), null),
+				"lunch 1200 split with Rahul", TODAY, CATEGORIES);
+
+		assertThat(bill.confidence()).isLessThan(0.8);
+		assertThat(bill.issues()).contains("amount not found in message");
+	}
+
+	@Test
+	void aFriendWhoPaidIsKeptAsThePayer() {
+		Bill bill = (Bill) SplitAgent.check(shared(80.0, "Rahul", List.of(), null), "Rahul paid auto 80 for me", TODAY,
+				CATEGORIES);
+
+		assertThat(bill.paidBy()).isEqualTo("Rahul");
+		assertThat(bill.meIncluded()).isTrue();
+	}
+
+	@Test
+	void aBillWithNobodyElseIsNotASplit() {
+		assertThat(SplitAgent.check(shared(250.0, "me", List.of(), null), "lunch 250 split", TODAY, CATEGORIES))
+			.isInstanceOf(Unclear.class);
+	}
+
+	@Test
+	void wordsForTheUserAreNeverFriends() {
+		assertThat(SplitAgent.name("me")).isNull();
+		assertThat(SplitAgent.name("Mujhe")).isNull();
+		assertThat(SplitAgent.name("everyone")).isNull();
+		assertThat(SplitAgent.name("12345")).isNull();
+		assertThat(SplitAgent.name("  priya  ")).isEqualTo("Priya");
+		assertThat(SplitAgent.name("राहुल")).isEqualTo("राहुल");
+	}
+
+	@Test
+	void payingBackKnowsWhoPaidWhom() {
+		var answer = new LlmSplit("SETTLE", 200.0, null, null, null, null, "Priya", null, null, null, null, "Priya", 0.9);
+
+		Settle settle = (Settle) SplitAgent.check(answer, "Priya gave me back 200", TODAY, CATEGORIES);
+
+		assertThat(settle.friend()).isEqualTo("Priya");
+		assertThat(settle.byMe()).isFalse();
+		assertThat(settle.amount()).isEqualByComparingTo("200");
+	}
+
+	@Test
+	void notAboutFriendsIsSaidSo() {
+		var answer = new LlmSplit("OTHER", 300.0, "lunch", null, null, null, null, null, null, null, null, null, 0.9);
+
+		assertThat(((Unclear) SplitAgent.check(answer, "lunch with Rahul 300", TODAY, CATEGORIES)).notAboutFriends())
+			.isTrue();
+	}
+
+	private static LlmSplit shared(Double amount, String paidBy, List<Person> people, Double myPart) {
+		return new LlmSplit("SHARED", amount, "dinner", null, null, "eating out", paidBy, people, true, myPart, null, null,
+				0.95);
+	}
+}
