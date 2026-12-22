@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import com.moneyguard.agents.CategorizerAgent;
 import com.moneyguard.agents.ExtractedExpense;
 import com.moneyguard.agents.ExtractionAgent;
+import com.moneyguard.agents.Intent;
 import com.moneyguard.agents.ReceiptAgent;
 import com.moneyguard.agents.ReceiptAgent.Reading;
 import com.moneyguard.agents.Route;
@@ -167,7 +168,12 @@ public class ConversationService implements MessageHandler {
 		}
 		Route route = router.route(user.getId(), context.messageId(), context.message().text(),
 				friends.names(user.getId()));
-		switch (route.intent()) {
+		Intent intent = route.intent();
+		if (friends.waiting(user.getId()) && (intent == Intent.OTHER || intent == Intent.CORRECTION
+				|| intent == Intent.EXPENSE)) {
+			intent = Intent.SPLIT; // an answer to "who paid?"; an ordinary expense still ends up saved below
+		}
+		switch (intent) {
 			case EXPENSE -> logExpenses(context, user, heard);
 			case QUESTION -> channel.send(chat, heard
 					+ questions.answer(user.getId(), context.messageId(), context.message().text(), today(user)));

@@ -2,6 +2,7 @@ package com.moneyguard.conversation;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,6 +16,7 @@ import com.moneyguard.agents.CategorizerAgent;
 import com.moneyguard.agents.SplitAgent;
 import com.moneyguard.agents.SplitAgent.Balances;
 import com.moneyguard.agents.SplitAgent.Bill;
+import com.moneyguard.agents.SplitAgent.Request;
 import com.moneyguard.agents.SplitAgent.Settle;
 import com.moneyguard.agents.SplitAgent.Unclear;
 import com.moneyguard.budgets.BudgetService;
@@ -52,6 +54,9 @@ class FriendsChat {
 			• paid Rahul 300 · Priya gave me 200 · settled with Sam
 			• who owes me?""";
 
+	/** After an unsure answer: the message is kept for {@link SplitFollowUp#TTL}, so a short reply is enough. */
+	static final String FOLLOW_UP = "Reply with what's missing, like \"I paid\" or \"Rahul paid\", or send it all again.";
+
 	static final String NO_FRIENDS = "🤝 Nobody owes anything yet. Try \"lunch 1200 split with Rahul and Priya\".";
 
 	private final SplitAgent agent;
@@ -59,9 +64,11 @@ class FriendsChat {
 	private final ExpenseService expenses;
 	private final CategorizerAgent categorizer;
 	private final BudgetService budgets;
+	private final SplitFollowUp followUps;
 
 	FriendsChat(SplitAgent agent, FriendLedger ledger, ExpenseService expenses, CategorizerAgent categorizer,
-			BudgetService budgets) {
+			BudgetService budgets, SplitFollowUp followUps) {
+		this.followUps = followUps;
 		this.agent = agent;
 		this.ledger = ledger;
 		this.expenses = expenses;
@@ -71,14 +78,51 @@ class FriendsChat {
 
 	/** Empty when the message turned out not to be about friends ("lunch with Rahul 300" is just lunch). */
 	Optional<Answer> reply(Context context, User user, String text) {
-		LocalDate today = LocalDate.now(ConversationService.zoneOf(user));
-		return Optional.ofNullable(switch (agent.read(user.getId(), context.messageId(), text,
-				ConversationService.zoneOf(user))) {
+		ZoneId zone = ConversationService.zoneOf(user);
+		LocalDate today = LocalDate.now(zone);
+		UUID userId = user.getId();
+		Request request = agent.read(userId, context.messageId(), text, zone);
+		// "I paid" after an unsure answer: read it together with the message it answers.
+		Optional<String> earlier = followUps.take(userId);
+		String read = text;
+		if (earlier.isPresent() && (unsure(request) || request instanceof Unclear)) {
+			read = earlier.get() + "\n" + text;
+			request = agent.read(userId, context.messageId(), read, zone);
+		}
+		if (unsure(request)) {
+			followUps.remember(userId, read);
+		}
+		return Optional.ofNullable(switch (request) {
 			case Bill bill -> bill(context, user, bill, today);
 			case Settle settle -> settle(user, settle);
 			case Balances b -> Answer.of(balances(user.getId(), b.friend()));
-			case Unclear u -> u.notAboutFriends() ? null : Answer.of(HOW_TO);
+			case Unclear u -> u.notAboutFriends() ? null : Answer.of(HOW_TO + "\n\nOr just reply with what's missing.");
 		});
+	}
+
+	/** Whether a message about friends is waiting for the rest of it. */
+	boolean waiting(UUID userId) {
+		return followUps.waiting(userId);
+	}
+
+	/** Worth asking again about: the reading is doubtful or its parts don't add up. */
+	private static boolean unsure(Request request) {
+		return switch (request) {
+			case Unclear u -> !u.notAboutFriends();
+			case Bill b -> b.confidence() < ConversationService.CONFIDENT || !addsUp(b);
+			case Settle s -> s.confidence() < ConversationService.CONFIDENT;
+			case Balances b -> false;
+		};
+	}
+
+	private static boolean addsUp(Bill b) {
+		try {
+			SplitMath.divide(b.total(), b.meIncluded(), b.myPart(), b.friends(), b.headcount());
+			return true;
+		}
+		catch (SplitMath.DoesNotAddUp e) {
+			return false;
+		}
 	}
 
 	/** The user's friends' names, so the router can spot them. */
@@ -88,7 +132,7 @@ class FriendsChat {
 
 	private Answer bill(Context context, User user, Bill bill, LocalDate today) {
 		if (bill.confidence() < ConversationService.CONFIDENT) {
-			return Answer.of("🤔 I'm not sure I got who paid and who shared. Nothing is saved.\n\n" + HOW_TO);
+			return Answer.of("🤔 I'm not sure I got who paid and who shared. Nothing is saved.\n" + FOLLOW_UP);
 		}
 		SplitMath.Shares shares;
 		try {
@@ -96,7 +140,7 @@ class FriendsChat {
 					bill.headcount());
 		}
 		catch (SplitMath.DoesNotAddUp e) {
-			return Answer.of("🤔 " + e.getMessage() + " Nothing is saved.\n\n" + HOW_TO);
+			return Answer.of("🤔 " + e.getMessage() + " Nothing is saved.\n" + FOLLOW_UP);
 		}
 
 		UUID userId = user.getId();
@@ -187,7 +231,7 @@ class FriendsChat {
 			byMe = before.signum() < 0;
 		}
 		else if (settle.confidence() < ConversationService.CONFIDENT) {
-			return Answer.of("🤔 I'm not sure who paid whom. Nothing is saved.\n\n" + HOW_TO);
+			return Answer.of("🤔 I'm not sure who paid whom. Nothing is saved.\n" + FOLLOW_UP);
 		}
 		UUID group = ledger.settle(userId, friend, amount, byMe, settle.date());
 		BigDecimal after = ledger.balance(userId, friend);

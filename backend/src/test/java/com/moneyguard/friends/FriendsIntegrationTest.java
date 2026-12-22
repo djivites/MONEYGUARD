@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.request.AbstractMockHttpServletReque
 import com.moneyguard.IntegrationTest;
 import com.moneyguard.agents.ExtractionAgent.LlmResult;
 import com.moneyguard.agents.ExtractionAgent.LlmResult.Item;
+import com.moneyguard.agents.RouterAgent;
 import com.moneyguard.agents.SplitAgent.LlmSplit;
 import com.moneyguard.auth.SessionCookie;
 import com.moneyguard.auth.SessionTokens;
@@ -144,6 +145,34 @@ class FriendsIntegrationTest {
 		assertThat(channel.last().text()).startsWith("🤔 I'm not sure");
 		assertThat(transactions.countByUser_Id(userId())).isZero();
 		assertThat(balances()).isEmpty();
+	}
+
+	@Test
+	void aShortReplyToAnUnsureAnswerIsReadWithTheMessageItAnswers() {
+		splitLunch(); // Rahul and Priya are known friends, as in a real chat
+		// The router reads "i paid" alone as nothing in particular; the waiting message makes it about friends.
+		llm.answer(RouterAgent.LlmDecision.class, new RouterAgent.LlmDecision("OTHER", 0.9));
+		llm.answer(LlmSplit.class, (java.util.function.Function<String, LlmSplit>) text -> {
+			if (text.contains("dinner") && text.contains("i paid")) {
+				return new LlmSplit("SHARED", 900.0, "dinner", null, null, null, "me", List.of("Rahul", "Priya"),
+						List.of(new LlmSplit.Part("Rahul", 400.0)), true, 200.0, null, null, 0.95);
+			}
+			if (text.contains("dinner")) {
+				return new LlmSplit("SHARED", 900.0, "dinner", null, null, null, null, List.of("Rahul", "Priya"),
+						List.of(), true, 200.0, null, null, 0.5);
+			}
+			return new LlmSplit("SHARED", null, null, null, null, null, "me", List.of(), List.of(), true, null, null,
+					null, 0.9);
+		});
+
+		ingest.ingest(Messages.text(chat, "dinner 900, my part 200, Rahul 400, Priya the rest"));
+		assertThat(channel.last().text()).startsWith("🤔 I'm not sure").contains("I paid");
+		assertThat(balances()).containsExactly("Rahul=300.00", "Priya=300.00", "Sam=300.00");
+
+		ingest.ingest(Messages.text(chat, "i paid"));
+
+		assertThat(channel.last().text()).startsWith("✅ Saved your share ₹200 · Dinner");
+		assertThat(balances()).containsExactly("Rahul=700.00", "Priya=600.00", "Sam=300.00");
 	}
 
 	@Test
