@@ -141,6 +141,54 @@ public class SplitAgent {
 		return request;
 	}
 
+	/** How a friend was part of it, as the user said by tapping a button. */
+	public enum Answered {
+		SHARED, FOR_THEM, THEY_PAID, PAID_BACK
+	}
+
+	/**
+	 * Reads a message after the user said how a friend was part of it. The model only finds the
+	 * amount, the item and the names; who paid and who shared come from the user's answer.
+	 *
+	 * @param friends known friends the message names, in order
+	 */
+	public Request read(UUID userId, long messageId, String text, ZoneId zone, Answered how, List<String> friends) {
+		LocalDate today = LocalDate.now(zone);
+		List<Category> all = categories.findAllByOrderByIdAsc();
+		String prompt = SYSTEM_PROMPT.formatted(today, today.getDayOfWeek(), ExtractionAgent.categoryTree(all));
+		LlmSplit answer = shape(llm.completeStructured(prompt, text, LlmSplit.class), how, friends);
+		Request request = check(answer, text, today, all.stream().map(Category::getName).toList());
+		audit.record(userId, AGENT, "message:" + messageId, request, confidenceOf(request));
+		return request;
+	}
+
+	/** The model's amounts and names, in the shape the user gave. */
+	static LlmSplit shape(LlmSplit a, Answered how, List<String> friends) {
+		if (a == null) {
+			return null;
+		}
+		List<String> people = new ArrayList<>(friends);
+		if (a.people() != null) {
+			a.people().stream().filter(p -> people.stream().noneMatch(p::equalsIgnoreCase)).forEach(people::add);
+		}
+		String other = isMe(a.paidBy()) ? null : a.paidBy();
+		String who = friends.isEmpty() ? java.util.stream.Stream.of(a.friend(), other)
+			.filter(n -> name(n) != null).findFirst().orElse(people.isEmpty() ? null : people.getFirst())
+				: friends.getFirst();
+		people.removeIf(p -> name(p) == null);
+		double sure = Math.max(confidence(a.confidence()), 0.9);
+		return switch (how) {
+			case SHARED -> new LlmSplit("SHARED", a.amount(), a.merchant(), a.date(), a.paymentMode(), a.category(),
+					"me", people, a.parts(), true, a.myPart(), a.headcount(), null, sure);
+			case FOR_THEM -> new LlmSplit("SHARED", a.amount(), a.merchant(), a.date(), a.paymentMode(), a.category(),
+					"me", people, a.parts(), false, null, null, null, sure);
+			case THEY_PAID -> new LlmSplit("SHARED", a.amount(), a.merchant(), a.date(), null, a.category(), who,
+					List.of(), List.of(), true, null, null, null, sure);
+			case PAID_BACK -> new LlmSplit("SETTLE", a.amount(), null, a.date(), a.paymentMode(), null, "me", null,
+					null, null, null, null, who, sure);
+		};
+	}
+
 	static Request check(LlmSplit a, String text, LocalDate today, List<String> categoryNames) {
 		if (a == null || a.kind() == null) {
 			return new Unclear(List.of("no answer"));

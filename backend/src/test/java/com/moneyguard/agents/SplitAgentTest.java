@@ -12,6 +12,7 @@ import com.moneyguard.agents.SplitAgent.LlmSplit;
 import com.moneyguard.agents.SplitAgent.LlmSplit.Part;
 import com.moneyguard.agents.SplitAgent.Settle;
 import com.moneyguard.agents.SplitAgent.Unclear;
+import com.moneyguard.friends.SplitMath;
 
 /** The checks on what the model read; the model itself is not called. */
 class SplitAgentTest {
@@ -89,6 +90,29 @@ class SplitAgentTest {
 		assertThat(settle.friend()).isEqualTo("Priya");
 		assertThat(settle.byMe()).isFalse();
 		assertThat(settle.amount()).isEqualByComparingTo("200");
+	}
+
+	@Test
+	void aTappedAnswerDecidesWhoPaidWhateverTheModelSaid() {
+		var confused = new LlmSplit("SHARED", 60.0, "cab", null, null, null, "me", List.of("kevin"), List.of(), false,
+				null, null, null, 0.4);
+
+		Bill theyPaid = (Bill) SplitAgent.check(SplitAgent.shape(confused, SplitAgent.Answered.THEY_PAID,
+				List.of("Kevin")), "i paid 60 for cab to kevin", TODAY, CATEGORIES);
+		assertThat(theyPaid.paidBy()).isEqualTo("Kevin");
+		assertThat(theyPaid.meIncluded()).isTrue();
+		assertThat(theyPaid.friends()).isEmpty();
+		assertThat(theyPaid.confidence()).isEqualTo(0.9);
+
+		Bill shared = (Bill) SplitAgent.check(SplitAgent.shape(confused, SplitAgent.Answered.SHARED, List.of("Kevin")),
+				"i paid 60 for cab to kevin", TODAY, CATEGORIES);
+		assertThat(shared.paidBy()).isNull();
+		assertThat(shared.friends()).extracting(SplitMath.Part::friend).containsExactly("Kevin");
+
+		Settle back = (Settle) SplitAgent.check(SplitAgent.shape(confused, SplitAgent.Answered.PAID_BACK,
+				List.of()), "i paid 60 for cab to kevin", TODAY, CATEGORIES);
+		assertThat(back.friend()).isEqualTo("Kevin");
+		assertThat(back.byMe()).isTrue();
 	}
 
 	@Test
