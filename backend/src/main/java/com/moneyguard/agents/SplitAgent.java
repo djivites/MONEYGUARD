@@ -207,8 +207,9 @@ public class SplitAgent {
 			}
 			BigDecimal part = rupees(p.amount());
 			if (part != null && !ExtractionAgent.amountAppearsIn(part, text)) {
-				issues.add("part not found in message");
-				confidence = Math.min(confidence, 0.5);
+				// Worked out by the model ("Priya the rest"); SplitMath works it out from what was written.
+				issues.add("unwritten part ignored");
+				part = null;
 			}
 			String key = people.keySet().stream().filter(friend::equalsIgnoreCase).findFirst().orElse(friend);
 			if (part != null || !people.containsKey(key)) {
@@ -221,8 +222,8 @@ public class SplitAgent {
 
 		BigDecimal myPart = rupees(a.myPart());
 		if (myPart != null && !ExtractionAgent.amountAppearsIn(myPart, text)) {
-			issues.add("my part not found in message");
-			confidence = Math.min(confidence, 0.5);
+			issues.add("unwritten part ignored");
+			myPart = null; // an equal share, worked out by SplitMath
 		}
 		boolean meIncluded = a.meIncluded() == null || a.meIncluded() || myPart != null;
 		int headcount = a.headcount() == null ? 0 : Math.clamp(a.headcount(), 0, 100);

@@ -43,6 +43,19 @@ class SplitAgentTest {
 	}
 
 	@Test
+	void aPartTheModelWorkedOutItselfIsLeftToTheMaths() {
+		var answer = shared(900.0, "me", List.of("Rahul", "Priya"),
+				List.of(new Part("Rahul", 400.0), new Part("Priya", 300.0)), 200.0);
+
+		Bill bill = (Bill) SplitAgent.check(answer, "dinner 900, my part 200, Rahul 400, Priya the rest", TODAY,
+				CATEGORIES);
+
+		assertThat(bill.friends()).extracting(p -> p.friend() + "=" + p.exact())
+			.containsExactly("Rahul=400.00", "Priya=null");
+		assertThat(bill.confidence()).isEqualTo(0.95);
+	}
+
+	@Test
 	void aFriendWhoPaidIsKeptAsThePayer() {
 		Bill bill = (Bill) SplitAgent.check(shared(80.0, "Rahul", List.of(), List.of(), null), "Rahul paid auto 80 for me", TODAY,
 				CATEGORIES);
