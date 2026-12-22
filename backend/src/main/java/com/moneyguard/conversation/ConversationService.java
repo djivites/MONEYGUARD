@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -47,6 +49,8 @@ public class ConversationService implements MessageHandler {
 
 	static final ZoneId DEFAULT_ZONE = ZoneId.of("Asia/Kolkata");
 
+	private static final Pattern HAS_DIGIT = Pattern.compile("\\d");
+
 	private final UserRepository users;
 	private final MessagingChannel channel;
 	private final RouterAgent router;
@@ -64,13 +68,14 @@ public class ConversationService implements MessageHandler {
 	private final BudgetChat budgetChat;
 	private final BudgetService budgets;
 	private final WeeklySummary weekly;
+	private final FriendsChat friends;
 
 	ConversationService(UserRepository users, MessagingChannel channel, RouterAgent router,
 			ExtractionAgent extraction, CategorizerAgent categorizer, ExpenseService expenses,
 			PendingExpenseStore drafts, ButtonActions buttons,
 			LoginCodeService loginCodes, AuthProperties auth, VoiceNotes voice,
 			AmountCorrection amounts, ReceiptAgent receipts, SpendingChat questions, BudgetChat budgetChat,
-			BudgetService budgets, WeeklySummary weekly) {
+			BudgetService budgets, WeeklySummary weekly, FriendsChat friends) {
 		this.users = users;
 		this.channel = channel;
 		this.router = router;
@@ -88,6 +93,7 @@ public class ConversationService implements MessageHandler {
 		this.budgetChat = budgetChat;
 		this.budgets = budgets;
 		this.weekly = weekly;
+		this.friends = friends;
 	}
 
 	@Override
@@ -159,13 +165,26 @@ public class ConversationService implements MessageHandler {
 		if (amounts.answer(chat, user, context.message().text(), heard)) {
 			return;
 		}
-		Route route = router.route(user.getId(), context.messageId(), context.message().text());
+		Route route = router.route(user.getId(), context.messageId(), context.message().text(),
+				friends.names(user.getId()));
 		switch (route.intent()) {
 			case EXPENSE -> logExpenses(context, user, heard);
 			case QUESTION -> channel.send(chat, heard
 					+ questions.answer(user.getId(), context.messageId(), context.message().text(), today(user)));
 			case BUDGET -> channel.send(chat,
 					heard + budgetChat.reply(user.getId(), context.message().text(), today(user)));
+			case SPLIT -> {
+				Optional<FriendsChat.Answer> answer = friends.reply(context, user, context.message().text());
+				if (answer.isPresent()) {
+					channel.send(chat, heard + answer.get().text(), answer.get().buttons());
+				}
+				else if (HAS_DIGIT.matcher(context.message().text()).find()) {
+					logExpenses(context, user, heard); // a friend was named, but it's an ordinary expense
+				}
+				else {
+					channel.send(chat, heard + Replies.NOT_UNDERSTOOD);
+				}
+			}
 			case CORRECTION -> channel.send(chat, heard + Replies.HOW_TO_CORRECT);
 			case COMMAND -> runCommand(chat, user, route.command());
 			case GREETING -> channel.send(chat, heard + Replies.HELP);
