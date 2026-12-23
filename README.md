@@ -26,6 +26,7 @@ backend/    Spring Boot app (com.moneyguard)
   transactions/ expenses
   insights/     answers to questions, weekly summary
   budgets/      monthly budgets and warnings
+  friends/      friends, shared bills and who owes whom
   categories/   categories, merchant rules, per-user overrides, startup seeder
   audit/        agent decision log
   common/       shared helpers (identifier hashing)

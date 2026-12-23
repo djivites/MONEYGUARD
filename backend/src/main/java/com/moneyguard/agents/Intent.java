@@ -8,6 +8,8 @@ public enum Intent {
 	QUESTION,
 	/** Sets, shows or removes a budget: "food budget 5000", "budget". */
 	BUDGET,
+	/** Money shared with friends: "lunch 1200 split with Rahul", "paid Rahul 300", "who owes me?". */
+	SPLIT,
 	/** Fixes the last entry: "no, it was 300". */
 	CORRECTION,
 	/** A fixed command such as help, undo or delete my data. */

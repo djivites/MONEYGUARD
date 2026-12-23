@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,18 @@ class RouterAgentTest {
 			"क्या मैंने खाने पर खर्च किया             | QUESTION",
 			"कल 250 का lunch किया Swiggy से        | EXPENSE",
 			"lunch 200 not dinner                 | EXPENSE",
+			"lunch 1200 split with Rahul and Priya | SPLIT",
+			"Rahul paid auto 80 for me            | SPLIT",
+			"Rahul ne 200 diye lunch ke           | SPLIT",
+			"rahul paid 80 for auto               | SPLIT",
+			"how much do I owe Rahul?             | SPLIT",
+			"who owes me?                         | SPLIT",
+			"settled with Sam                     | SPLIT",
+			"Priya gave me back 200               | SPLIT",
+			"dinner 900 split 3 ways              | SPLIT",
+			"mere liye Rahul ne 80 diye           | SPLIT",
+			"I paid 250 for lunch                 | EXPENSE",
+			"lunch with mom 300                   | EXPENSE",
 			"hi                                   | GREETING",
 			"Thanks!                              | GREETING"
 	})
@@ -69,6 +82,13 @@ class RouterAgentTest {
 		Route route = RouterAgent.byRules(text.strip());
 		assertThat(route.intent()).isEqualTo(Intent.COMMAND);
 		assertThat(route.command()).isEqualTo(command);
+	}
+
+	@Test
+	void namingAKnownFriendIsAboutFriends() {
+		assertThat(RouterAgent.byRules("paid Rahul 300", List.of("Rahul Sharma")).intent()).isEqualTo(Intent.SPLIT);
+		assertThat(RouterAgent.byRules("paid Rahul 300", List.of()).intent()).isEqualTo(Intent.EXPENSE);
+		assertThat(RouterAgent.byRules("paid swiggy 300", List.of("Rahul")).intent()).isEqualTo(Intent.EXPENSE);
 	}
 
 	@Test

@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Service;
 import com.moneyguard.agents.CategorizerAgent;
 import com.moneyguard.agents.ExtractedExpense;
 import com.moneyguard.agents.ExtractionAgent;
+import com.moneyguard.agents.Intent;
 import com.moneyguard.agents.ReceiptAgent;
 import com.moneyguard.agents.ReceiptAgent.Reading;
 import com.moneyguard.agents.Route;
@@ -47,6 +50,8 @@ public class ConversationService implements MessageHandler {
 
 	static final ZoneId DEFAULT_ZONE = ZoneId.of("Asia/Kolkata");
 
+	private static final Pattern HAS_DIGIT = Pattern.compile("\\d");
+
 	private final UserRepository users;
 	private final MessagingChannel channel;
 	private final RouterAgent router;
@@ -64,13 +69,14 @@ public class ConversationService implements MessageHandler {
 	private final BudgetChat budgetChat;
 	private final BudgetService budgets;
 	private final WeeklySummary weekly;
+	private final FriendsChat friends;
 
 	ConversationService(UserRepository users, MessagingChannel channel, RouterAgent router,
 			ExtractionAgent extraction, CategorizerAgent categorizer, ExpenseService expenses,
 			PendingExpenseStore drafts, ButtonActions buttons,
 			LoginCodeService loginCodes, AuthProperties auth, VoiceNotes voice,
 			AmountCorrection amounts, ReceiptAgent receipts, SpendingChat questions, BudgetChat budgetChat,
-			BudgetService budgets, WeeklySummary weekly) {
+			BudgetService budgets, WeeklySummary weekly, FriendsChat friends) {
 		this.users = users;
 		this.channel = channel;
 		this.router = router;
@@ -88,6 +94,7 @@ public class ConversationService implements MessageHandler {
 		this.budgetChat = budgetChat;
 		this.budgets = budgets;
 		this.weekly = weekly;
+		this.friends = friends;
 	}
 
 	@Override
@@ -104,7 +111,15 @@ public class ConversationService implements MessageHandler {
 
 		switch (message.type()) {
 			case TEXT -> handleText(context, user);
-			case BUTTON_REPLY -> buttons.handle(context, user);
+			case BUTTON_REPLY -> {
+				String data = message.button().data();
+				if (data != null && data.startsWith(ButtonIds.FRIEND_QUESTION + ":")) {
+					answerFriendQuestion(context, user, data.substring(2));
+				}
+				else {
+					buttons.handle(context, user);
+				}
+			}
 			case VOICE -> handleVoice(context, user);
 			case IMAGE -> handlePhoto(context, user);
 			case UNSUPPORTED -> channel.send(chat, Replies.HELP);
@@ -159,13 +174,30 @@ public class ConversationService implements MessageHandler {
 		if (amounts.answer(chat, user, context.message().text(), heard)) {
 			return;
 		}
-		Route route = router.route(user.getId(), context.messageId(), context.message().text());
-		switch (route.intent()) {
+		Route route = router.route(user.getId(), context.messageId(), context.message().text(),
+				friends.names(user.getId()));
+		Intent intent = route.intent();
+		if (friends.waiting(user.getId()) && (intent == Intent.OTHER || intent == Intent.CORRECTION)) {
+			intent = Intent.SPLIT; // "I paid" answers "who paid?"; a new expense such as "coffee 50" stays one
+		}
+		switch (intent) {
 			case EXPENSE -> logExpenses(context, user, heard);
 			case QUESTION -> channel.send(chat, heard
 					+ questions.answer(user.getId(), context.messageId(), context.message().text(), today(user)));
 			case BUDGET -> channel.send(chat,
 					heard + budgetChat.reply(user.getId(), context.message().text(), today(user)));
+			case SPLIT -> {
+				Optional<FriendsChat.Answer> answer = friends.reply(context, user, context.message().text());
+				if (answer.isPresent()) {
+					channel.send(chat, heard + answer.get().text(), answer.get().buttons());
+				}
+				else if (HAS_DIGIT.matcher(context.message().text()).find()) {
+					logExpenses(context, user, heard); // a friend was named, but it's an ordinary expense
+				}
+				else {
+					channel.send(chat, heard + Replies.NOT_UNDERSTOOD);
+				}
+			}
 			case CORRECTION -> channel.send(chat, heard + Replies.HOW_TO_CORRECT);
 			case COMMAND -> runCommand(chat, user, route.command());
 			case GREETING -> channel.send(chat, heard + Replies.HELP);
@@ -199,13 +231,47 @@ public class ConversationService implements MessageHandler {
 		}
 	}
 
+	/** A tap on "How was Kevin part of this?": the waiting message, read again with the answer. */
+	private void answerFriendQuestion(Context context, User user, String choice) {
+		IncomingMessage.ButtonPress press = context.message().button();
+		String chat = context.message().senderId();
+		channel.acknowledge(press.interactionId(), null);
+		Optional<FriendsChat.Kept> kept = friends.takeKept(user.getId());
+		if (kept.isEmpty()) {
+			channel.edit(chat, press.messageRef(), "⌛ That question has expired. Send the expense again.", List.of());
+			return;
+		}
+		channel.edit(chat, press.messageRef(), FriendsChat.chosen(choice), List.of());
+		Context asText = new Context(context.messageId(), context.userId(), context.message().withText(kept.get().text()));
+		if (FriendsChat.ASK_MINE.equals(choice)) {
+			logExpenses(asText, user, "", false);
+			return;
+		}
+		friends.answerHow(asText, user, kept.get(), choice).ifPresentOrElse(
+				a -> channel.send(chat, a.text(), a.buttons()), () -> channel.send(chat, Replies.NOT_UNDERSTOOD));
+	}
+
 	private void logExpenses(Context context, User user, String heard) {
+		logExpenses(context, user, heard, true);
+	}
+
+	/**
+	 * @param askAboutPeople when the message mentions someone else ("dinner with Ankit 300"), ask how
+	 *                       they were part of it before saving; false once the user said "just mine"
+	 */
+	private void logExpenses(Context context, User user, String heard, boolean askAboutPeople) {
 		String chat = context.message().senderId();
 		ZoneId zone = zoneOf(user);
 		LocalDate today = LocalDate.now(zone);
 
-		List<ExtractedExpense> found = extraction.extract(user.getId(), context.messageId(),
+		ExtractionAgent.Reading reading = extraction.read(user.getId(), context.messageId(),
 				context.message().text(), zone);
+		List<ExtractedExpense> found = reading.expenses();
+		if (askAboutPeople && reading.person() != null && found.size() == 1 && found.getFirst().amount() != null) {
+			FriendsChat.Answer question = friends.askHow(user.getId(), context.message().text(), reading.person());
+			channel.send(chat, heard + question.text(), question.buttons());
+			return;
+		}
 		if (found.isEmpty()) {
 			channel.send(chat, heard + Replies.NOT_UNDERSTOOD);
 			return;

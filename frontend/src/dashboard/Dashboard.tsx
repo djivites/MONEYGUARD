@@ -12,6 +12,7 @@ import { useLoad } from '../lib/useLoad.ts'
 import Budgets from './Budgets.tsx'
 import CategoryBars from './CategoryBars.tsx'
 import ExpenseList from './ExpenseList.tsx'
+import Friends from './Friends.tsx'
 import TrendChart from './TrendChart.tsx'
 
 const ChatPanel = lazy(() => import('../chat/ChatPanel.tsx'))
@@ -28,15 +29,18 @@ export default function Dashboard({ me }: { me: Me }) {
   const data = summary.data
   const total = useCountUp(data?.total ?? 0)
   const budgets = useLoad('budgets', api.budgets, signedOut)
+  const friends = useLoad('friends', api.friends, signedOut)
   const [version, setVersion] = useState(0)
   const chatOpen = params.get('chat') === '1'
   const { reload: reloadSummary } = summary
   const { reload: reloadBudgets } = budgets
+  const { reload: reloadFriends } = friends
   const refresh = useCallback(() => {
     reloadSummary()
     reloadBudgets()
+    reloadFriends()
     setVersion((v) => v + 1)
-  }, [reloadSummary, reloadBudgets])
+  }, [reloadSummary, reloadBudgets, reloadFriends])
 
   function update(changes: Record<string, string>) {
     setParams((old) => {
@@ -142,6 +146,12 @@ export default function Dashboard({ me }: { me: Me }) {
               )}
             </section>
           )}
+          {friends.data && (
+            <section className="card lit" aria-labelledby="friends" {...leanToPointer}>
+              <h2 id="friends">Friends</h2>
+              <Friends friends={friends.data} onChanged={friends.reload} />
+            </section>
+          )}
           <section className="card lit" aria-labelledby="by-category" {...leanToPointer}>
             <h2 id="by-category">By category</h2>
             {data && data.categories.length > 0 && (
@@ -178,6 +188,8 @@ export default function Dashboard({ me }: { me: Me }) {
           onChanged={() => {
             summary.reload()
             budgets.reload()
+            // Deleting a shared expense also removes what friends owed for it.
+            friends.reload()
           }}
         />
       </div>

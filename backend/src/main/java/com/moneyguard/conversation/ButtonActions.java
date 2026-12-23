@@ -12,6 +12,7 @@ import com.moneyguard.agents.CategorizerAgent;
 import com.moneyguard.budgets.BudgetService;
 import com.moneyguard.categories.Category;
 import com.moneyguard.categories.CategoryRepository;
+import com.moneyguard.friends.FriendLedger;
 import com.moneyguard.messaging.IncomingMessage.ButtonPress;
 import com.moneyguard.messaging.MessageHandler.Context;
 import com.moneyguard.messaging.MessagingChannel;
@@ -39,11 +40,13 @@ class ButtonActions {
 	private final AccountDeletionService deletion;
 	private final AmountCorrection amounts;
 	private final BudgetService budgets;
+	private final FriendLedger ledger;
 
 	ButtonActions(MessagingChannel channel, ExpenseService expenses, PendingExpenseStore drafts,
 			CategoryRepository categories, CategorizerAgent categorizer, AccountDeletionService deletion,
-			AmountCorrection amounts, BudgetService budgets) {
+			AmountCorrection amounts, BudgetService budgets, FriendLedger ledger) {
 		this.channel = channel;
+		this.ledger = ledger;
 		this.expenses = expenses;
 		this.drafts = drafts;
 		this.categories = categories;
@@ -64,6 +67,24 @@ class ButtonActions {
 		}
 	}
 
+	/** Undo of what one message wrote about friends (a settlement, or a bill the user had no share of). */
+	private String undoFriends(User user, String chat, String ref, ButtonIds.Parsed button) {
+		UUID group;
+		try {
+			group = UUID.fromString(button.id());
+		}
+		catch (IllegalArgumentException e) {
+			return "That button no longer works.";
+		}
+		if (!ButtonIds.UNDO.equals(button.action())) {
+			return "That button no longer works.";
+		}
+		boolean removed = ledger.undo(user.getId(), group);
+		channel.edit(chat, ref, removed ? "↩️ Removed. Nothing changed between you and your friends."
+				: "↩️ This was already removed.", List.of());
+		return removed ? "Removed" : null;
+	}
+
 	/** Performs the action and returns a short toast for the user, or null. */
 	private String act(Context context, User user, ButtonPress press) {
 		String chat = context.message().senderId();
@@ -81,6 +102,9 @@ class ButtonActions {
 		ButtonIds.Parsed button = ButtonIds.parse(press.data());
 		if (button == null) {
 			return "That button no longer works.";
+		}
+		if (button.kind() == 'g') {
+			return undoFriends(user, chat, ref, button);
 		}
 		boolean isDraft = button.kind() == 'd';
 		Optional<ExpenseView> saved = isDraft ? Optional.empty() : findTransaction(user.getId(), button.id());

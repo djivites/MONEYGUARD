@@ -25,6 +25,12 @@ public class TestChannelConfiguration {
 
 	@Bean
 	@Primary
+	InMemorySplitFollowUp inMemorySplitFollowUp() {
+		return new InMemorySplitFollowUp();
+	}
+
+	@Bean
+	@Primary
 	InMemoryQuestionMemory inMemoryQuestionMemory() {
 		return new InMemoryQuestionMemory();
 	}

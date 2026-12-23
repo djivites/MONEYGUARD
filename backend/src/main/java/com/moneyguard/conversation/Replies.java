@@ -36,6 +36,8 @@ final class Replies {
 			Tap the buttons under an entry to fix or undo it.
 			Ask: "how much on food this month?", "biggest expenses last week"
 			Budgets: "food budget 5000", "monthly budget 20000", "budget"
+			Friends: "lunch 1200 split with Rahul and Priya", "Rahul paid auto 80 for me", "paid Rahul 300", \
+			"who owes me?"
 			Commands: "login" opens your dashboard, "summary" shows your last 7 days, "undo" removes your last entry, \
 			"delete my data" erases everything.""";
 

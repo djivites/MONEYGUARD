@@ -38,11 +38,18 @@ public class ExpenseService {
 
 	@Transactional
 	public ExpenseView record(UUID userId, NewExpense expense, Category category, Long sourceMessageId) {
+		return record(userId, expense, category, sourceMessageId, null);
+	}
+
+	/** @param note shown with the expense, such as "Paid by Rahul"; may be null */
+	@Transactional
+	public ExpenseView record(UUID userId, NewExpense expense, Category category, Long sourceMessageId, String note) {
 		Transaction t = new Transaction(users.getReferenceById(userId), expense.amount(), expense.date());
 		t.setCurrency(expense.currency());
 		t.setMerchant(expense.merchant());
 		t.setCategory(category);
 		t.setPaymentMode(expense.paymentMode());
+		t.setNote(note == null || note.length() <= 500 ? note : note.substring(0, 500));
 		t.setConfidence(BigDecimal.valueOf(expense.confidence()).setScale(2, RoundingMode.HALF_UP));
 		if (sourceMessageId != null && messages.existsById(sourceMessageId)) {
 			t.setSourceMessage(messages.getReferenceById(sourceMessageId));

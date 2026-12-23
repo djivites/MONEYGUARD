@@ -3,7 +3,8 @@ package com.moneyguard.conversation;
 /**
  * Builds and reads the ids carried by reply buttons (Telegram allows 64 bytes).
  * Format: {@code action:target[:categoryId]} where target is {@code t<transaction uuid>} for a
- * saved expense or {@code d<token>} for a draft awaiting confirmation.
+ * saved expense, {@code d<token>} for a draft awaiting confirmation, or {@code g<uuid>} for what one
+ * message wrote about friends.
  */
 final class ButtonIds {
 
@@ -15,6 +16,8 @@ final class ButtonIds {
 	static final String PICK_PARENT = "p";
 	static final String SET_CATEGORY = "t";
 	static final String DELETE_DATA = "dd";
+	/** "How was Kevin part of this?": {@code k:<choice>}; the message itself waits in {@link SplitFollowUp}. */
+	static final String FRIEND_QUESTION = "k";
 	static final String DELETE_YES = "dd:yes";
 	static final String DELETE_NO = "dd:no";
 
@@ -27,6 +30,11 @@ final class ButtonIds {
 
 	static String transaction(java.util.UUID id) {
 		return "t" + id;
+	}
+
+	/** The ledger lines one message wrote about friends, undone together. */
+	static String friendGroup(java.util.UUID group) {
+		return "g" + group;
 	}
 
 	static String draft(String token) {
