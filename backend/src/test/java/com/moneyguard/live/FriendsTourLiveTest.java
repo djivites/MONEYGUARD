@@ -79,14 +79,39 @@ class FriendsTourLiveTest {
 		seen = channel.sent.size();
 
 		say("kevin paid 30 for cab");
-		say("coffee with Kevin 120");
-		tapChoice("s");
 		say("i paid 60 for cab to kevin");
 		tapChoice("f");
+		say("movie 900 split with Kevin and Priya");
+		RecordingChannel.Sent movie = channel.last();
+		say("pizza 1000 split 4 ways with Kevin");
+		say("dinner 1500, my part 500, Kevin 600, Priya the rest");
+		say("groceries 700 split with Kevin by upi");
+		say("Priya paid 250 for my lunch");
+		say("Kevin covered the auto 90");
+		say("Rahul ne 200 diye lunch ke");
+		say("I paid 400 for Kevin's ticket");
+		tapChoice("o");
+		say("Kevin gave me 100");
+		say("paid Priya 250");
+		say("who owes me?");
+		say("how much does Kevin owe me?");
+		say("settle with Kevin");
+		say("coffee with Kevin 120");
+		tapChoice("s");
 		say("dinner 600 with Kevin and Priya");
 		tapChoice("s");
-		say("movie 900 split with Kevin and Priya");
-		say("pizza 1000 split 4 ways with Kevin");
+		say("gave 200 to Priya for snacks");
+		tapChoice("b");
+		say("dinner with Ankit 300");
+		tapChoice("m");
+		say("paid 500 for mom's medicine");
+		tapChoice("o");
+		say("dinner 600 with Priya");
+		say("I paid");
+		say("lunch 250");
+		System.out.println("TOUR >> [tap Undo under the movie]");
+		ingest.ingest(Messages.tap(chat, movie.buttonIds().getFirst(), movie.ref()));
+		print();
 		say("who owes me?");
 
 		UUID user = links.findByChannelAndExternalIdHash(ChannelType.TELEGRAM, hasher.hash(chat)).orElseThrow()
