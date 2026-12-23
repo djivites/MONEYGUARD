@@ -236,13 +236,13 @@ public class ConversationService implements MessageHandler {
 		IncomingMessage.ButtonPress press = context.message().button();
 		String chat = context.message().senderId();
 		channel.acknowledge(press.interactionId(), null);
-		Optional<String> kept = friends.takeKept(user.getId());
+		Optional<FriendsChat.Kept> kept = friends.takeKept(user.getId());
 		if (kept.isEmpty()) {
 			channel.edit(chat, press.messageRef(), "⌛ That question has expired. Send the expense again.", List.of());
 			return;
 		}
 		channel.edit(chat, press.messageRef(), FriendsChat.chosen(choice), List.of());
-		Context asText = new Context(context.messageId(), context.userId(), context.message().withText(kept.get()));
+		Context asText = new Context(context.messageId(), context.userId(), context.message().withText(kept.get().text()));
 		if (FriendsChat.ASK_MINE.equals(choice)) {
 			logExpenses(asText, user, "", false);
 			return;

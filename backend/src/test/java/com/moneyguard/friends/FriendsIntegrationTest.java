@@ -235,6 +235,25 @@ class FriendsIntegrationTest {
 	}
 
 	@Test
+	void someoneNewFromTheExpenseReaderIsKeptForTheTap() {
+		llm.answer(LlmResult.class,
+				new LlmResult(List.of(new Item(500.0, null, "medicine", null, null, null, 0.95)), "mom"));
+		// After the tap the model names nobody, as the real one did; the name comes from the question.
+		answer(new LlmSplit("OTHER", 500.0, "medicine", null, null, null, null, List.of(), List.of(), null, null, null,
+				null, 0.6));
+
+		ingest.ingest(Messages.text(chat, "paid 500 for mom's medicine"));
+		RecordingChannel.Sent question = channel.last();
+		assertThat(question.text()).isEqualTo("🤔 How was Mom part of this? Nothing is saved yet.");
+
+		ingest.ingest(Messages.tap(chat, "k:o", question.ref()));
+
+		assertThat(channel.last().text()).startsWith("🤝 Mom owes you ₹500 for Medicine. Not counted as your spending.");
+		assertThat(balances()).containsExactly("Mom=500.00");
+		assertThat(transactions.countByUser_Id(userId())).isZero();
+	}
+
+	@Test
 	void anExpenseWithNobodyElseIsSavedAtOnce() {
 		llm.answer(LlmResult.class, new LlmResult(List.of(new Item(250.0, null, "lunch", null, null, null, 0.95))));
 

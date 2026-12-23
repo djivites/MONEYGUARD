@@ -100,14 +100,14 @@ class FriendsChat {
 		UUID userId = user.getId();
 		Request request = agent.read(userId, context.messageId(), text, zone);
 		// "I paid" after an unsure answer: read it together with the message it answers.
-		Optional<String> earlier = followUps.take(userId);
+		Optional<Kept> earlier = takeKept(userId);
 		String read = text;
 		if (earlier.isPresent() && (unsure(request) || request instanceof Unclear)) {
-			read = earlier.get() + "\n" + text;
+			read = earlier.get().text() + "\n" + text;
 			request = agent.read(userId, context.messageId(), read, zone);
 		}
 		if (unsure(request)) {
-			followUps.remember(userId, read);
+			keep(userId, read, null);
 		}
 		if (request instanceof Unclear u && (u.notAboutFriends() || read.equals(text))) {
 			// A friend is named, but the model can't say how they were part of it: ask, don't guess.
@@ -132,7 +132,7 @@ class FriendsChat {
 	 * model only has to find the amounts. Empty when the question has expired. "Just mine" is not
 	 * handled here: it is an ordinary expense.
 	 */
-	Optional<Answer> answerHow(Context context, User user, String kept, String choice) {
+	Optional<Answer> answerHow(Context context, User user, Kept kept, String choice) {
 		ZoneId zone = ConversationService.zoneOf(user);
 		SplitAgent.Answered how = switch (choice) {
 			case ASK_SHARED -> SplitAgent.Answered.SHARED;
@@ -144,21 +144,42 @@ class FriendsChat {
 		if (how == null) {
 			return Optional.empty();
 		}
-		Request request = agent.read(user.getId(), context.messageId(), kept, zone, how,
-				namedFriends(user.getId(), kept));
+		List<String> named = namedFriends(user.getId(), kept.text());
+		if (named.isEmpty() && kept.person() != null) {
+			// Someone new, as the expense reader found them ("mom", "Ankit and Raj").
+			named = java.util.Arrays.stream(kept.person().split("\\s*(,|\\band\\b|&)\\s*"))
+				.filter(n -> !n.isBlank())
+				.map(n -> Character.toUpperCase(n.charAt(0)) + n.substring(1))
+				.toList();
+		}
+		Request request = agent.read(user.getId(), context.messageId(), kept.text(), zone, how, named);
 		if (request instanceof Unclear) {
-			followUps.remember(user.getId(), kept);
-			return Optional.of(Answer.of("🤔 I still couldn't read the amount. Nothing is saved.\n" + FOLLOW_UP));
+			keep(user.getId(), kept.text(), kept.person());
+			return Optional.of(Answer.of("🤔 I still couldn't read it. Nothing is saved.\n" + FOLLOW_UP));
 		}
 		if (unsure(request)) {
-			followUps.remember(user.getId(), kept);
+			keep(user.getId(), kept.text(), kept.person());
 		}
 		return Optional.of(answer(context, user, request, LocalDate.now(zone)));
 	}
 
-	/** The kept message, for a tap on {@link #askHow}; it is then forgotten. */
-	Optional<String> takeKept(UUID userId) {
-		return followUps.take(userId);
+	/** A message waiting for the user's answer, and who it mentions when the friends list can't tell. */
+	record Kept(String text, String person) {
+	}
+
+	/** Between the person and the text; a control character nobody types. */
+	private static final char SEPARATOR = '\u001F';
+
+	private void keep(UUID userId, String text, String person) {
+		followUps.remember(userId, person == null ? text : person + SEPARATOR + text);
+	}
+
+	/** The kept message, for a tap on {@link #askHow} or a short reply; it is then forgotten. */
+	Optional<Kept> takeKept(UUID userId) {
+		return followUps.take(userId).map(stored -> {
+			int at = stored.indexOf(SEPARATOR);
+			return at < 0 ? new Kept(stored, null) : new Kept(stored.substring(at + 1), stored.substring(0, at));
+		});
 	}
 
 	/** What the button the user tapped said, to leave in place of the question. */
@@ -188,7 +209,7 @@ class FriendsChat {
 	 * @param person who the message mentions, when it is not a friend in the list yet ("mom"), or null
 	 */
 	Answer askHow(UUID userId, String text, String person) {
-		followUps.remember(userId, text);
+		keep(userId, text, person);
 		Optional<String> who = Optional.ofNullable(person).map(p -> Character.toUpperCase(p.charAt(0)) + p.substring(1))
 			.or(() -> namedFriend(userId, text));
 		String name = who.orElse("your friend");
