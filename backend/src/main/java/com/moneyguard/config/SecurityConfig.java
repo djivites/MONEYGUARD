@@ -26,8 +26,8 @@ import jakarta.servlet.DispatcherType;
 
 /**
  * Stateless API security. Health checks, logging in and chat webhooks are public (webhooks are
- * authenticated by their provider's secret instead). Everything else needs the session cookie
- * from {@link SessionCookie}. No CSRF token is needed because that cookie is SameSite=Strict.
+ * authenticated by their provider's secret instead). The rest of /api needs the session cookie
+ * from {@link SessionCookie}; the website's own files are public. No CSRF token is needed because that cookie is SameSite=Strict.
  */
 @Configuration
 public class SecurityConfig {
@@ -56,7 +56,9 @@ public class SecurityConfig {
 				.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 				.requestMatchers("/actuator/health/**", "/actuator/info", "/api/webhooks/**", "/api/auth/**")
 				.permitAll()
-				.anyRequest().authenticated());
+				.requestMatchers("/api/**", "/actuator/**").authenticated()
+				// The website's files (its pages, scripts and pictures) are public; its data comes from /api.
+				.anyRequest().permitAll());
 		return http.build();
 	}
 

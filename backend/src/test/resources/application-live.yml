@@ -5,5 +5,8 @@ management:
       enabled: false
 
 moneyguard:
+  limits:
+    # Live tours send more messages than one person's daily allowance.
+    messages-per-day: 0
   insights:
     weekly-check: "-"

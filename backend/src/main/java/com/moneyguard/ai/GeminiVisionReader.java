@@ -105,6 +105,9 @@ class GeminiVisionReader implements VisionReader {
 				log.warn("Gemini could not read a photo");
 				return null;
 			}
+			if (status == 429 && e.getResponseBodyAsString().toLowerCase(Locale.ROOT).contains("perday")) {
+				throw new AiLimitReached("Gemini"); // the free plan's photos for today are used up
+			}
 			throw new LlmException("Gemini answered " + status);
 		}
 		catch (RestClientException e) {

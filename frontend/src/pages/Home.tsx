@@ -335,7 +335,12 @@ export default function Home() {
 
       <footer className="border-t border-white/10 bg-ink/70">
         <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-4 px-5 py-6 text-soft sm:px-8">
-          <span>MoneyGuard. Amounts and chats on this page are examples.</span>
+          <span>
+            MoneyGuard. Amounts and chats on this page are examples.{' '}
+            <Link to="/privacy" className="underline underline-offset-4 hover:text-white">
+              Privacy
+            </Link>
+          </span>
           <BackendStatus />
         </div>
       </footer>

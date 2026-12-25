@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.moneyguard.IntegrationTest;
+import com.moneyguard.ai.AiLimitReached;
 import com.moneyguard.testsupport.Messages;
 import com.moneyguard.testsupport.RecordingChannel;
 
@@ -43,6 +44,19 @@ class MessageFailureIntegrationTest {
 		assertThat(afterThird.getPayload()).isNull();
 		assertThat(channel.sent).filteredOn(s -> s.recipientId().equals(chat))
 			.extracting(RecordingChannel.Sent::text).containsExactly(MessageProcessor.GAVE_UP_REPLY);
+	}
+
+	@Test
+	void aUsedUpDailyAllowanceIsAnsweredOnceAndNotRetried() {
+		doThrow(new AiLimitReached("Groq")).when(handler).handle(any());
+		String chat = Messages.newChatId();
+		ingest.ingest(Messages.text(chat, "limit-" + chat, "spent 250 on lunch"));
+
+		InboundMessage row = find("limit-" + chat);
+		assertThat(row.getAttempts()).isEqualTo(1);
+		assertThat(row.getPayload()).isNull();
+		assertThat(channel.sent).filteredOn(s -> s.recipientId().equals(chat))
+			.extracting(RecordingChannel.Sent::text).containsExactly(MessageProcessor.DAILY_LIMIT_REPLY);
 	}
 
 	private InboundMessage find(String externalId) {

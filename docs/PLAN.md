@@ -229,6 +229,30 @@ and is tagged (`v0.1`, `v0.2`, ...).
 - Not yet: renaming or merging friends; editing a shared expense's amount on the website does not
   change what friends owe for it.
 
+## Phase 7 deliverables (launch)
+
+Decided 2026-12-25: Vercel for the website and Render's free plan for the rest, the free Groq and Gemini plans, and a pilot with a few
+friends. How to deploy is in [DEPLOY.md](DEPLOY.md).
+
+- The website is on Vercel (`frontend/vercel.json`), which passes `/api` calls on to Render, so
+  the browser sees one address and the login cookie is sent. Vercel adds a secret header
+  (`MONEYGUARD_PROXY_SECRET`); only with it does the server trust the visitor's address Vercel
+  forwards, so login limits count each visitor. Forwarded answers are never cached.
+- One Render web service holds the API (and a fallback copy of the website). The `Dockerfile` builds the website, puts it inside the Spring Boot jar, and runs
+  it within the free plan's 512 MB (about 300 MB used when idle). Only Render and CI build it.
+- `render.yaml` (Blueprint) adds a free PostgreSQL and a free Key Value; the database address is
+  read from Render's parts (`DB_HOST`, `DB_PORT`, `DB_NAME`). Login limits count the visitor's
+  real address behind Render's proxy (`SERVER_FORWARD_HEADERS_STRATEGY=native`).
+- Telegram runs in webhook mode; the server gives Telegram its address (`RENDER_EXTERNAL_URL`) at
+  every start.
+- AI limits: each person may send 25 messages a day that the AI reads
+  (`MONEYGUARD_MESSAGES_PER_DAY`); button taps and "/" commands don't count. When Groq's or
+  Gemini's free daily allowance is used up, the bot says so once instead of retrying.
+- A privacy page (`/privacy`) says what is kept, who reads messages, that Google's free plan may
+  use photos, and how to delete everything; the bot's welcome links to it.
+- Free plan limits: the server sleeps after about 15 minutes (first reply up to a minute), weekly
+  summaries can be late, and the free database expires after about 30 days.
+
 ## Rules that hold in every phase
 
 - The schema lives in the JPA entities; no hand-written DDL or seed SQL. One exception:

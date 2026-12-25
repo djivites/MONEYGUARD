@@ -1,0 +1,13 @@
+# Keep secrets, build output and local tools out of the image build.
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+.vscode
+.idea
+backend/target
+frontend/node_modules
+frontend/dist
+docs
+**/*.log
