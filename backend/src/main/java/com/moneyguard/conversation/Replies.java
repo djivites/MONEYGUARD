@@ -17,15 +17,18 @@ final class Replies {
 	private Replies() {
 	}
 
-	static String welcome(String name) {
+	/** @param website the website's address; the full privacy page is at website + "/privacy" */
+	static String welcome(String name, String website) {
 		String hello = name == null || name.isBlank() ? "Hi!" : "Hi " + name + "!";
 		return hello + " I'm MoneyGuard 👋\n"
 				+ "Tell me what you spend, like \"spent 250 on lunch\" or \"auto 80, tea 20\", and I'll log it.\n\n"
 				+ "🔒 Privacy: I keep only your expenses and an encrypted copy of this chat's id. "
 				+ "An AI service reads your messages with personal details (phone, account, card numbers) hidden. "
 				+ "Voice notes are turned into text by a speech service and I don't keep the recording. "
-				+ "Receipt photos go to Google's AI as they are, so cover anything private; I don't keep them. "
-				+ "Send \"delete my data\" anytime to erase everything. By continuing you agree to this.";
+				+ "Receipt photos go to Google's AI as they are, and on its free plan Google may use them to improve "
+				+ "its products, so cover anything private; I don't keep them. "
+				+ "Send \"delete my data\" anytime to erase everything. By continuing you agree to this.\n"
+				+ "Details: " + website.replaceAll("/+$", "") + "/privacy";
 	}
 
 	static final String HELP = """

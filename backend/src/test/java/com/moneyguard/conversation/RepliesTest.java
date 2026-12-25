@@ -14,6 +14,14 @@ class RepliesTest {
 	private static final LocalDate TODAY = LocalDate.of(2026, 12, 17);
 
 	@Test
+	void theWelcomeWarnsAboutPhotosAndLinksThePrivacyPage() {
+		String welcome = Replies.welcome("Asha", "https://moneyguard.onrender.com/");
+		assertThat(welcome).startsWith("Hi Asha!")
+			.contains("Google may use them to improve its products")
+			.endsWith("Details: https://moneyguard.onrender.com/privacy");
+	}
+
+	@Test
 	void moneyUsesIndianGroupingAndOnlyNeededDecimals() {
 		assertThat(Replies.money(new BigDecimal("250.00"), "INR")).isEqualTo("₹250");
 		assertThat(Replies.money(new BigDecimal("349.50"), "INR")).isEqualTo("₹349.50");

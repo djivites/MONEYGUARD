@@ -5,6 +5,7 @@ import { useSession } from './lib/session.tsx'
 import Home from './pages/Home.tsx'
 import Login from './pages/Login.tsx'
 import NotFound from './pages/NotFound.tsx'
+import Privacy from './pages/Privacy.tsx'
 
 // Loaded only after login, since it brings the chart library with it.
 const Dashboard = lazy(() => import('./dashboard/Dashboard.tsx'))
@@ -54,6 +55,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/privacy" element={<Privacy />} />
             <Route
               path="/dashboard"
               element={

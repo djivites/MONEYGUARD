@@ -137,6 +137,15 @@ test('the landing page shows each way to log', async () => {
   expect(await screen.findByText('MoneyGuard is offline')).toBeInTheDocument()
 })
 
+test('the landing page links to the privacy page, which names who sees photos', async () => {
+  loggedIn = false
+  open('/')
+  fireEvent.click(screen.getByRole('link', { name: 'Privacy' }))
+  expect(await screen.findByRole('heading', { name: 'Privacy' })).toBeInTheDocument()
+  expect(screen.getByText(/Google may use what is sent to improve its products/)).toBeInTheDocument()
+  expect(screen.getByText('delete my data')).toBeInTheDocument()
+})
+
 test('changing month and category asks for the right data', async () => {
   open('/dashboard')
   fireEvent.click(await screen.findByRole('button', { name: 'Previous month' }))

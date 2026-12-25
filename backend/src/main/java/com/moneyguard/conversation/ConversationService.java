@@ -106,7 +106,7 @@ public class ConversationService implements MessageHandler {
 		String chat = message.senderId();
 
 		if (user.getConsentAt() == null) {
-			channel.send(chat, Replies.welcome(user.getName()));
+			channel.send(chat, Replies.welcome(user.getName(), auth.dashboardUrl()));
 			user.setConsentAt(Instant.now());
 			users.save(user);
 		}
