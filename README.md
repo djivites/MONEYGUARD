@@ -15,6 +15,9 @@ and a website shows where your money went, including what friends owe you.
 ![Tests](https://img.shields.io/badge/tests-290%2B_backend_%C2%B7_23_website-brightgreen)
 ![Docker on your PC](https://img.shields.io/badge/Docker_on_your_PC-not_needed-blue)
 
+<a href="https://moneyguard-nu.vercel.app"><img src="https://img.shields.io/badge/🌐_Open_the_website-moneyguard--nu.vercel.app-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Open the website" /></a>
+<a href="https://moneyguard-kqzr.onrender.com/actuator/health"><img src="https://img.shields.io/badge/⚙️_Server-moneyguard--kqzr.onrender.com-46E3B7?style=for-the-badge&logo=render&logoColor=black" alt="Server on Render" /></a>
+
 [What it does](#-what-it-does) ·
 [Try these](#-try-these-messages) ·
 [How it works](#-how-it-works) ·
@@ -381,7 +384,7 @@ flowchart LR
     GH -- "pull request" --> CI["✅ CI<br/>backend · frontend · image · CodeRabbit"]
     GH -- "merge to main" --> VB["Vercel build<br/>npm run build"]
     GH -- "merge to main" --> RB["Render build<br/>Dockerfile"]
-    VB --> VS["moneyguard.vercel.app"]
+    VB --> VS["moneyguard-nu.vercel.app"]
     RB --> RS["moneyguard-kqzr.onrender.com"]
     VS -- "/api → with X-MoneyGuard-Proxy" --> RS
     RS -- "setWebhook at startup" --> TG["Telegram"]
@@ -557,6 +560,15 @@ Every setting comes from environment variables or `backend/.env`; see
 ## 🚀 Put it online
 
 The website runs on **Vercel** and the server, database and Redis on **Render**, all on free plans.
+
+| | Live address |
+|---|---|
+| 🌐 Website | https://moneyguard-nu.vercel.app |
+| ⚙️ Server (API + Telegram webhook) | https://moneyguard-kqzr.onrender.com · [health](https://moneyguard-kqzr.onrender.com/actuator/health) |
+
+The server sleeps after about 15 quiet minutes on the free plan, so the first request after that
+can take up to a minute.
+
 [`render.yaml`](render.yaml) and [`frontend/vercel.json`](frontend/vercel.json) describe them, and
 [docs/DEPLOY.md](docs/DEPLOY.md) walks through every click.
 

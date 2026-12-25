@@ -1,5 +1,7 @@
 # Putting MoneyGuard online (Vercel + Render, free plans)
 
+Live now: website https://moneyguard-nu.vercel.app · server https://moneyguard-kqzr.onrender.com
+
 The website is on **Vercel**; everything else is on **Render**:
 
 | Where | Part | What it is |
