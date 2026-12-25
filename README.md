@@ -382,7 +382,7 @@ flowchart LR
     GH -- "merge to main" --> VB["Vercel build<br/>npm run build"]
     GH -- "merge to main" --> RB["Render build<br/>Dockerfile"]
     VB --> VS["moneyguard.vercel.app"]
-    RB --> RS["moneyguard.onrender.com"]
+    RB --> RS["moneyguard-kqzr.onrender.com"]
     VS -- "/api → with X-MoneyGuard-Proxy" --> RS
     RS -- "setWebhook at startup" --> TG["Telegram"]
 ```
