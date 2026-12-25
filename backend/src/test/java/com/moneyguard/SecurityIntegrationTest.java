@@ -1,6 +1,7 @@
 package com.moneyguard;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -23,5 +24,13 @@ class SecurityIntegrationTest {
 	@Test
 	void apiNeedsAuthentication() throws Exception {
 		mvc.perform(get("/api/transactions")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void theWebsitesPagesArePublicAndAllGetItsIndexPage() throws Exception {
+		for (String page : new String[] { "/login", "/dashboard", "/privacy" }) {
+			mvc.perform(get(page)).andExpect(status().isOk()).andExpect(forwardedUrl("/index.html"));
+		}
+		mvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
 	}
 }
