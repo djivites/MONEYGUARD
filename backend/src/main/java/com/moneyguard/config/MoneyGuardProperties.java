@@ -25,9 +25,11 @@ public record MoneyGuardProperties(Hashing hashing, Encryption encryption, Messa
 	}
 
 	/**
-	 * @param mode polling (the app fetches messages; for local development) or
-	 *             webhook (Telegram posts to /api/webhooks/telegram; for a public server)
+	 * @param mode      polling (the app fetches messages; for local development) or
+	 *                  webhook (Telegram posts to /api/webhooks/telegram; for a public server)
+	 * @param publicUrl the server's public https address; in webhook mode it is given to Telegram
+	 *                  at startup
 	 */
-	public record Telegram(String botToken, String webhookSecret, String mode, String apiBaseUrl) {
+	public record Telegram(String botToken, String webhookSecret, String mode, String apiBaseUrl, String publicUrl) {
 	}
 }

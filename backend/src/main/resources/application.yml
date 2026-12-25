@@ -89,6 +89,9 @@ moneyguard:
     # polling (local development) | webhook (deployed server)
     mode: ${MONEYGUARD_TELEGRAM_MODE:polling}
     api-base-url: https://api.telegram.org
+    # Webhook mode: Telegram is told to post to <public-url>/api/webhooks/telegram at startup.
+    # Render sets RENDER_EXTERNAL_URL itself.
+    public-url: ${MONEYGUARD_PUBLIC_URL:${RENDER_EXTERNAL_URL:}}
   limits:
     # Messages that need the AI (text, voice, photos) one person may send a day; 0 = no limit.
     # The free Groq plan allows about 100 AI requests a day for everyone together.
