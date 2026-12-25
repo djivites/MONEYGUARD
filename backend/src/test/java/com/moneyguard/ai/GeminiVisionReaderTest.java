@@ -77,6 +77,14 @@ class GeminiVisionReaderTest {
 	}
 
 	@Test
+	void theFreePlansUsedUpPhotosForTodayAreTheDailyLimit() {
+		server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).body("""
+				{"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "details": [{"violations": [
+				  {"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}"""));
+		assertThatThrownBy(() -> read("x", PHOTO)).isInstanceOf(AiLimitReached.class);
+	}
+
+	@Test
 	void failuresCanBeRetriedAndNeverShowTheKeyOrTheAnswer() {
 		server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.BAD_REQUEST)
 			.body("{\"error\":{\"message\":\"API key not valid\"}}"));

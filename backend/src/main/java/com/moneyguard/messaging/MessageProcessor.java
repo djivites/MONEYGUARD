@@ -6,6 +6,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.moneyguard.ai.AiLimitReached;
+
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -19,6 +21,9 @@ public class MessageProcessor {
 	public static final int MAX_ATTEMPTS = 3;
 
 	static final String GAVE_UP_REPLY = "⚠️ Sorry, I couldn't process that message. Please send it again.";
+
+	static final String DAILY_LIMIT_REPLY = "🌙 I've used up my free AI allowance for now, so I couldn't read that. "
+			+ "Nothing was saved. Please send it again in a few hours.";
 
 	private static final Logger log = LoggerFactory.getLogger(MessageProcessor.class);
 
@@ -58,7 +63,8 @@ public class MessageProcessor {
 		catch (RuntimeException e) {
 			String reason = e.getClass().getSimpleName() + ": " + e.getMessage();
 			log.warn("Message {} failed on attempt {}: {}", messageId, row.getAttempts(), reason);
-			boolean giveUp = row.getAttempts() >= MAX_ATTEMPTS;
+			boolean dailyLimit = AiLimitReached.isDaily(e); // retrying today would fail the same way
+			boolean giveUp = dailyLimit || row.getAttempts() >= MAX_ATTEMPTS;
 			update(messageId, m -> {
 				m.markFailed(reason);
 				if (giveUp) {
@@ -66,7 +72,7 @@ public class MessageProcessor {
 				}
 			});
 			if (giveUp) {
-				tellUserWeGaveUp(message);
+				tellUser(message, dailyLimit ? DAILY_LIMIT_REPLY : GAVE_UP_REPLY);
 			}
 		}
 	}
@@ -78,9 +84,9 @@ public class MessageProcessor {
 		}));
 	}
 
-	private void tellUserWeGaveUp(IncomingMessage message) {
+	private void tellUser(IncomingMessage message, String reply) {
 		try {
-			channel.send(message.senderId(), GAVE_UP_REPLY);
+			channel.send(message.senderId(), reply);
 		}
 		catch (RuntimeException e) {
 			log.warn("Could not tell the user about failed message: {}", e.getClass().getSimpleName());
