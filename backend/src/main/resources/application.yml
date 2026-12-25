@@ -17,7 +17,8 @@ spring:
       max-file-size: 10MB
       max-request-size: 11MB
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/moneyguard}
+    # Render gives the database's parts (DB_HOST, DB_PORT, DB_NAME) instead of a JDBC address.
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:moneyguard}}
     username: ${SPRING_DATASOURCE_USERNAME:moneyguard}
     password: ${SPRING_DATASOURCE_PASSWORD:moneyguard}
   jpa:
@@ -111,6 +112,6 @@ moneyguard:
     session-length: 7d
     cookie-secure: ${MONEYGUARD_COOKIE_SECURE:true}
     # Address of the website, shown by the bot next to a login code.
-    dashboard-url: ${MONEYGUARD_DASHBOARD_URL:http://localhost:5173}
+    dashboard-url: ${MONEYGUARD_DASHBOARD_URL:${RENDER_EXTERNAL_URL:http://localhost:5173}}
   cors:
     allowed-origins: ${MONEYGUARD_CORS_ORIGINS:http://localhost:5173}

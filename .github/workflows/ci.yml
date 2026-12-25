@@ -42,3 +42,11 @@ jobs:
       - run: npm test
       - run: npm run build
 
+
+  # The image Render deploys. Built here so a broken Dockerfile shows up in the pull request,
+  # not at deploy time (Docker is not used on the development PC).
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --tag moneyguard:ci .

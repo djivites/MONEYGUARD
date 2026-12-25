@@ -1,0 +1,66 @@
+# Render Blueprint: one free web service (website + API + Telegram webhook), a free
+# PostgreSQL database and a free Key Value (Redis). Render → New → Blueprint → this repo.
+# Values marked "sync: false" are asked for once in Render's dashboard; see docs/DEPLOY.md.
+services:
+  - type: web
+    name: moneyguard
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health/liveness
+    envVars:
+      - key: DB_HOST
+        fromDatabase: { name: moneyguard-db, property: host }
+      - key: DB_PORT
+        fromDatabase: { name: moneyguard-db, property: port }
+      - key: DB_NAME
+        fromDatabase: { name: moneyguard-db, property: database }
+      - key: SPRING_DATASOURCE_USERNAME
+        fromDatabase: { name: moneyguard-db, property: user }
+      - key: SPRING_DATASOURCE_PASSWORD
+        fromDatabase: { name: moneyguard-db, property: password }
+      - key: SPRING_DATA_REDIS_URL
+        fromService: { type: keyvalue, name: moneyguard-redis, property: connectionString }
+      - key: MONEYGUARD_MESSAGING_CHANNEL
+        value: telegram
+      - key: MONEYGUARD_TELEGRAM_MODE
+        value: webhook
+      # Count login attempts by the visitor's real address, not Render's proxy.
+      - key: SERVER_FORWARD_HEADERS_STRATEGY
+        value: native
+      - key: MONEYGUARD_MESSAGES_PER_DAY
+        value: "25"
+      # Random secrets Render makes once. Never change them after people have signed up.
+      - key: MONEYGUARD_HASH_SECRET
+        generateValue: true
+      - key: MONEYGUARD_JWT_SECRET
+        generateValue: true
+      # Asked for in the dashboard (see docs/DEPLOY.md for how to make the first two).
+      - key: MONEYGUARD_ENCRYPTION_KEY
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+
+  - type: keyvalue
+    name: moneyguard-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # only the web service can reach it
+
+databases:
+  - name: moneyguard-db
+    plan: free
+    region: singapore
+    databaseName: moneyguard
+    user: moneyguard
+    ipAllowList: [] # only the web service can reach it
