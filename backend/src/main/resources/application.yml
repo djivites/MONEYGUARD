@@ -113,5 +113,9 @@ moneyguard:
     cookie-secure: ${MONEYGUARD_COOKIE_SECURE:true}
     # Address of the website, shown by the bot next to a login code.
     dashboard-url: ${MONEYGUARD_DASHBOARD_URL:${RENDER_EXTERNAL_URL:http://localhost:5173}}
+  web:
+    # Set when the website is on Vercel: the same random value in Vercel and here. Vercel sends it
+    # with every /api call, so the visitor's address it forwards can be trusted for login limits.
+    proxy-secret: ${MONEYGUARD_PROXY_SECRET:}
   cors:
     allowed-origins: ${MONEYGUARD_CORS_ORIGINS:http://localhost:5173}

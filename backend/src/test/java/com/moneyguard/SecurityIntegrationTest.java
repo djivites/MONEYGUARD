@@ -1,7 +1,9 @@
 package com.moneyguard;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -24,6 +26,13 @@ class SecurityIntegrationTest {
 	@Test
 	void apiNeedsAuthentication() throws Exception {
 		mvc.perform(get("/api/transactions")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void apiAnswersAreNeverCached() throws Exception {
+		// The website may be on Vercel, which caches forwarded answers unless told not to.
+		mvc.perform(get("/api/me")).andExpect(header().string("Cache-Control", containsString("no-store")));
+		mvc.perform(get("/actuator/health")).andExpect(header().string("Cache-Control", containsString("no-store")));
 	}
 
 	@Test

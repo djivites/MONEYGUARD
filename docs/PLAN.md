@@ -231,11 +231,14 @@ and is tagged (`v0.1`, `v0.2`, ...).
 
 ## Phase 7 deliverables (launch)
 
-Decided 2026-12-25: Render's free plan, the free Groq and Gemini plans, and a pilot with a few
+Decided 2026-12-25: Vercel for the website and Render's free plan for the rest, the free Groq and Gemini plans, and a pilot with a few
 friends. How to deploy is in [DEPLOY.md](DEPLOY.md).
 
-- One Render web service holds the website and the API, so they share one address and the login
-  cookie is sent. The `Dockerfile` builds the website, puts it inside the Spring Boot jar, and runs
+- The website is on Vercel (`frontend/vercel.json`), which passes `/api` calls on to Render, so
+  the browser sees one address and the login cookie is sent. Vercel adds a secret header
+  (`MONEYGUARD_PROXY_SECRET`); only with it does the server trust the visitor's address Vercel
+  forwards, so login limits count each visitor. Forwarded answers are never cached.
+- One Render web service holds the API (and a fallback copy of the website). The `Dockerfile` builds the website, puts it inside the Spring Boot jar, and runs
   it within the free plan's 512 MB (about 300 MB used when idle). Only Render and CI build it.
 - `render.yaml` (Blueprint) adds a free PostgreSQL and a free Key Value; the database address is
   read from Render's parts (`DB_HOST`, `DB_PORT`, `DB_NAME`). Login limits count the visitor's

@@ -1,4 +1,4 @@
-# Render Blueprint: one free web service (website + API + Telegram webhook), a free
+# Render Blueprint: one free web service (API + Telegram webhook, and a copy of the website), a free
 # PostgreSQL database and a free Key Value (Redis). Render → New → Blueprint → this repo.
 # Values marked "sync: false" are asked for once in Render's dashboard; see docs/DEPLOY.md.
 services:
@@ -36,10 +36,13 @@ services:
         generateValue: true
       - key: MONEYGUARD_JWT_SECRET
         generateValue: true
-      # Asked for in the dashboard (see docs/DEPLOY.md for how to make the first two).
+      # Asked for in the dashboard (see docs/DEPLOY.md for how to make the first three).
       - key: MONEYGUARD_ENCRYPTION_KEY
         sync: false
       - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      # The same value as in the Vercel project (the website sends it with every /api call).
+      - key: MONEYGUARD_PROXY_SECRET
         sync: false
       - key: TELEGRAM_BOT_TOKEN
         sync: false
