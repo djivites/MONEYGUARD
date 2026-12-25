@@ -6,7 +6,7 @@
   "routes": [
     {
       "src": "/(api/.*|actuator/health.*)",
-      "dest": "https://moneyguard.onrender.com/$1",
+      "dest": "https://moneyguard-kqzr.onrender.com/$1",
       "headers": { "x-vercel-enable-rewrite-caching": "0" },
       "transforms": [
         {
