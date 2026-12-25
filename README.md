@@ -13,7 +13,7 @@ to the Telegram bot; AI agents extract, categorize and save it. A web dashboard 
 | Frontend  | React, TypeScript, Vite, Recharts, PWA |
 | Hosting   | Render |
 
-The build plan and branch-per-phase workflow are in [docs/PLAN.md](docs/PLAN.md).
+The build plan and branch-per-phase workflow are in [docs/PLAN.md](docs/PLAN.md). How to put it online is in [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Project layout
 
