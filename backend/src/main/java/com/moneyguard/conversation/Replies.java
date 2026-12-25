@@ -61,6 +61,11 @@ final class Replies {
 	static final String HOW_TO_CORRECT =
 			"To fix an entry, tap ✏️ Amount or ✏️ Category on it. Already saved? Tap ↩️ Undo and send it again.";
 
+	static String dailyAllowanceUsed(int perDay) {
+		return "🌙 That's " + perDay + " messages today, which is the most I can read for one person on my free AI plan. "
+				+ "Nothing was saved. Please send it again tomorrow. Buttons and \"/undo\" still work.";
+	}
+
 	static final String NOT_UNDERSTOOD =
 			"I didn't catch an expense there. Try something like \"spent 250 on lunch\". Send \"help\" for more.";
 

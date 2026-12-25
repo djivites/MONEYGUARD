@@ -89,6 +89,10 @@ moneyguard:
     # polling (local development) | webhook (deployed server)
     mode: ${MONEYGUARD_TELEGRAM_MODE:polling}
     api-base-url: https://api.telegram.org
+  limits:
+    # Messages that need the AI (text, voice, photos) one person may send a day; 0 = no limit.
+    # The free Groq plan allows about 100 AI requests a day for everyone together.
+    messages-per-day: ${MONEYGUARD_MESSAGES_PER_DAY:25}
   insights:
     # How often to look for weekly summaries that are due (they go out on Monday from 9 am).
     weekly-check: "0 */10 * * * *"

@@ -5,6 +5,9 @@ management:
       enabled: false
 
 moneyguard:
+  limits:
+    # High, so a long test chat never hits it; DailyAllowanceIntegrationTest uses it up on purpose.
+    messages-per-day: 1000
   insights:
     # Off: tests run the weekly job themselves.
     weekly-check: "-"

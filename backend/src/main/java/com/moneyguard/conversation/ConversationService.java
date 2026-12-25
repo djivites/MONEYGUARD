@@ -70,13 +70,14 @@ public class ConversationService implements MessageHandler {
 	private final BudgetService budgets;
 	private final WeeklySummary weekly;
 	private final FriendsChat friends;
+	private final DailyAllowance allowance;
 
 	ConversationService(UserRepository users, MessagingChannel channel, RouterAgent router,
 			ExtractionAgent extraction, CategorizerAgent categorizer, ExpenseService expenses,
 			PendingExpenseStore drafts, ButtonActions buttons,
 			LoginCodeService loginCodes, AuthProperties auth, VoiceNotes voice,
 			AmountCorrection amounts, ReceiptAgent receipts, SpendingChat questions, BudgetChat budgetChat,
-			BudgetService budgets, WeeklySummary weekly, FriendsChat friends) {
+			BudgetService budgets, WeeklySummary weekly, FriendsChat friends, DailyAllowance allowance) {
 		this.users = users;
 		this.channel = channel;
 		this.router = router;
@@ -95,6 +96,7 @@ public class ConversationService implements MessageHandler {
 		this.budgets = budgets;
 		this.weekly = weekly;
 		this.friends = friends;
+		this.allowance = allowance;
 	}
 
 	@Override
@@ -107,6 +109,11 @@ public class ConversationService implements MessageHandler {
 			channel.send(chat, Replies.welcome(user.getName()));
 			user.setConsentAt(Instant.now());
 			users.save(user);
+		}
+
+		if (needsAi(message) && !allowance.tryUse(user.getId(), today(user))) {
+			channel.send(chat, Replies.dailyAllowanceUsed(allowance.perDay()));
+			return;
 		}
 
 		switch (message.type()) {
@@ -124,6 +131,15 @@ public class ConversationService implements MessageHandler {
 			case IMAGE -> handlePhoto(context, user);
 			case UNSUPPORTED -> channel.send(chat, Replies.HELP);
 		}
+	}
+
+	/** Text, voice notes and photos are read by an AI; button taps and "/" commands are not counted. */
+	private static boolean needsAi(IncomingMessage message) {
+		return switch (message.type()) {
+			case VOICE, IMAGE -> true;
+			case TEXT -> message.text() == null || !message.text().strip().startsWith("/");
+			default -> false;
+		};
 	}
 
 	private void handleVoice(Context context, User user) {
